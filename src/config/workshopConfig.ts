@@ -489,7 +489,7 @@ export const DEFAULT_EVENT_CONFIG: RemoteEventConfig = {
   enableArMission: false,
   arMissionTitle: '웹 AR 360° 가치 캡처 & 홀로그램 스냅샷',
   arMissionPoints: 100,
-  learningDisplay: 'off',
+  learningDisplay: 'with-teambuilding',
   learningSubjects: DEFAULT_LEARNING_SUBJECTS.map(s => createLearningSubject(s)),
   activeLearningSubjectId: DEFAULT_LEARNING_SUBJECTS[0].id,
   learningCanvasPoints: 100,

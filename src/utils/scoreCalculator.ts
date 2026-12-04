@@ -489,8 +489,8 @@ export function calculateLeaderboardData(
       ? Number(LIVE_EVENT_CONFIG.arMissionPoints) || 100
       : 0;
 
-    // 실내 전용 모드에서는 Gate 3와 AR 스냅샷이 peopleQuest/themeGardenPhotos에도 자동 저장되므로 중복 가산 방지
-    const outdoorPqDone = !isIndoorMode && isPqDone;
+    // 스텝&토크 릴레이가 동료추천과 통합되어 있으므로 중복 가산 방지
+    const outdoorPqDone = !isIndoorMode && !LIVE_EVENT_CONFIG.enableStepMission && isPqDone;
     const outdoorThemeDone = !isIndoorMode && isThemeDone;
 
     const learningInfo = getLearningScoreForTeam(teamConfig.id, learningData);

@@ -64,76 +64,68 @@ const Header: React.FC<{ onOpenProfile: () => void; forceOpenStep4?: boolean; hi
     <header className="bg-[#13192A] border-b border-white/8 px-4 pt-3 pb-3.5 relative">
       <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-red-600 to-orange-500" />
 
-      <div className="flex items-start justify-between mb-2">
+      <div className="flex items-start justify-between mb-2.5">
         <div>
           <h1 className="font-['Bebas_Neue'] text-2xl tracking-widest text-white leading-none">
             {IS_PILOT_MODE ? (
-              <>연강원<br /><span className="text-red-500">TEAM ACTIVITY</span></>
+              <>연강원 <span className="text-red-500">TEAM ACTIVITY</span></>
             ) : (
               <>2026 CHRO <span className="text-red-500">TREKKING</span></>
             )}
           </h1>
-          <p className="text-[12.5px] text-slate-400 mt-0.5">
-            {participantName ? `${participantName}님 (${myTeam?.name ?? '참가자'})` : 'CHRO Activity Platform'}
+          <p className="text-[12.5px] text-slate-400 mt-1">
+            {participantName ? `${participantName}님` : 'CHRO Activity Platform'}
           </p>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenProfile}
-            className="text-[12.5px] bg-[#1A2235] hover:bg-[#232D45] text-sky-300 border border-sky-500/30 px-2.5 py-1 rounded-lg font-bold active:scale-95 transition-all"
+            className="text-[12px] bg-[#1A2235] hover:bg-[#232D45] text-sky-300 border border-sky-500/30 px-2.5 py-1 rounded-lg font-bold active:scale-95 transition-all whitespace-nowrap"
           >
-            내 답변 수정
+            내 정보 4문항
           </button>
           <LiveBadge />
         </div>
       </div>
 
-      {/* 이벤트 & 팀/코스 칩 */}
-      <div className="flex items-center gap-1.5 mb-2.5 flex-wrap">
-        <span className="text-[13px] text-slate-300 bg-[#1A2235] border border-white/8 rounded-full px-2.5 py-0.5 font-medium">
-          {IS_PILOT_MODE ? '13시 집결' : '빵명장 집결'}
-        </span>
-        {teamConfig && (
-          <span
-            className="text-[13px] font-bold rounded-full px-2.5 py-0.5"
-            style={{
-              background: teamConfig.assignedCourse === 'forest' ? 'rgba(16,185,129,0.15)' : 'rgba(56,189,248,0.15)',
-              color: teamConfig.assignedCourse === 'forest' ? '#34D399' : '#38BDF8',
-              border: `1px solid ${teamConfig.assignedCourse === 'forest' ? 'rgba(16,185,129,0.3)' : 'rgba(56,189,248,0.3)'}`,
-            }}
-          >
-            {teamConfig.name} · {teamConfig.courseName}{teamConfig.courseDistance ? ` (${teamConfig.courseDistance})` : ''}
-          </span>
-        )}
-      </div>
-
-      {/* 팀 요약 & 남은 시간 */}
-      <div className="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/5">
-        <div className="flex items-center gap-2">
+      {/* 팀 · 코스 요약 & 남은 시간 (중복 제거 단일 바) */}
+      <div className="flex items-center justify-between gap-2 bg-black/35 px-3 py-2.5 rounded-xl border border-white/8">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold text-white shadow"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-black text-white shadow shrink-0"
             style={{ background: teamConfig?.color || '#E31837' }}
           >
             {myTeam?.shortCode ?? '--'}
           </div>
-          <div>
-            <p className="text-[12px] text-slate-400">우리 조</p>
-            <p className="text-[15px] font-bold text-white leading-tight">{myTeam?.name ?? '—'}</p>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="text-[15px] font-extrabold text-white leading-tight whitespace-nowrap">
+                {myTeam?.name ?? '—'}
+              </p>
+              <span className="text-[11px] text-slate-300 bg-white/8 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+                {IS_PILOT_MODE ? '13시 집결' : '빵명장 집결'}
+              </span>
+            </div>
+            {teamConfig && (
+              <p className="text-[11.5px] text-emerald-300/90 font-medium truncate mt-0.5">
+                {teamConfig.courseName}{teamConfig.courseDistance ? ` (${teamConfig.courseDistance})` : ''}
+              </p>
+            )}
           </div>
         </div>
-        <div className="text-right">
+        <div className="text-right shrink-0">
           {hideTimer ? (
             <>
-              <p className="text-[12px] text-slate-400">오늘의 학습 모드</p>
-              <p className="text-[17px] font-black text-amber-300 leading-tight mt-0.5">📚 LEARNING LAB</p>
+              <p className="text-[11px] text-slate-400">오늘의 학습 모드</p>
+              <p className="text-[16px] font-black text-amber-300 leading-tight mt-0.5">📚 LEARNING LAB</p>
             </>
           ) : (
             <>
-          <p className="text-[12px] text-slate-400">최종 집결지까지 남은 시간 ({FINAL_GATHERING_LABEL} 기준)</p>
-          <p className="text-[28px] font-bold text-amber-400 font-['Bebas_Neue'] tracking-widest leading-none mt-0.5">
-            {isStep3Completed ? '집결 완료 (00:00:00)' : formattedTimeLeft}
-          </p>
+              <p className="text-[11px] text-slate-400">집결({FINAL_GATHERING_LABEL})까지</p>
+              <p className="text-[24px] font-bold text-amber-400 font-['Bebas_Neue'] tracking-widest leading-none mt-0.5">
+                {isStep3Completed ? '집결 완료' : formattedTimeLeft}
+              </p>
             </>
           )}
         </div>
@@ -250,6 +242,8 @@ const ActivitySection: React.FC<{
 }) => {
   const navigate = useNavigate();
   const eventConfig = useEventConfig();
+  const isStep1Done = hasGroundRulesDone && hasTutorialDone;
+  const activeStep: 1 | 2 | 4 = !isStep1Done ? 1 : isStep4Open ? 4 : 2;
 
   return (
     <div className="mx-4 mt-3 space-y-3">
@@ -275,34 +269,43 @@ const ActivitySection: React.FC<{
       )}
 
       {/* ─── STEP 1 ─── */}
-      <div className="space-y-1.5">
-        <div className="flex items-baseline justify-between px-1">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[22px] font-black text-amber-400 tracking-tight leading-none">
+      <div className={`space-y-1.5 transition-opacity ${isStep1Done ? 'opacity-75' : ''}`}>
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[20px] font-black text-amber-400 tracking-tight leading-none">
               STEP 1
             </span>
-            <span className="text-[14px] font-bold text-slate-200">
-              {IS_PILOT_MODE ? '1:00~1:30 연습 Quiz' : '1:30~2:00 빵명장'}
+            <span className="text-[13.5px] font-bold text-slate-200">
+              {IS_PILOT_MODE ? '1:00~1:30 오프닝' : '1:30~2:00 빵명장'}
             </span>
+            {activeStep === 1 && (
+              <span className="text-[10.5px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 animate-pulse">
+                지금 진행
+              </span>
+            )}
           </div>
-          <span className="text-[12.5px] text-slate-400">조 대표 입력</span>
+          <span className="text-[11.5px] text-slate-400">조 대표 1명 입력</span>
         </div>
 
         <button
           type="button"
           onClick={onOpenTutorialModal}
-          className="w-full text-left bg-[#171F32] border border-amber-500/40 hover:border-amber-400 rounded-2xl px-3.5 py-2.5 shadow-md active:scale-98 transition-all"
+          className={`w-full text-left bg-[#171F32] rounded-2xl px-3.5 py-2.5 shadow-md active:scale-98 transition-all border ${
+            activeStep === 1
+              ? 'border-amber-400 ring-1 ring-amber-400/40'
+              : 'border-amber-500/30 hover:border-amber-400'
+          }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[16.5px] font-bold text-white">
+            <h3 className="text-[15.5px] font-bold text-white">
               조별 그라운드룰 & 연습 Quiz
             </h3>
-            <span className={`text-[12.5px] font-bold px-2.5 py-0.5 rounded-full border ${
-              hasGroundRulesDone && hasTutorialDone
+            <span className={`text-[12px] font-bold px-2.5 py-0.5 rounded-full border ${
+              isStep1Done
                 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                 : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
             }`}>
-              {hasGroundRulesDone && hasTutorialDone ? '완료' : '입력하기 →'}
+              {isStep1Done ? '✓ 완료' : '입력하기 →'}
             </span>
           </div>
         </button>
@@ -312,55 +315,78 @@ const ActivitySection: React.FC<{
       {(() => {
         const isIndoorOnly = eventConfig.step2Mode === 'indoor';
         const showOutdoorMissions = !isIndoorOnly;
-        const showStepBlock = isIndoorOnly || eventConfig.enableStepMission;
+        const useStepTalkForMission1 = isIndoorOnly || eventConfig.enableStepMission;
         const showArBlock = isIndoorOnly || eventConfig.enableArMission;
+        const mission1Done = useStepTalkForMission1 ? stepMissionDone || pqSubmitted : pqSubmitted;
+        const mission1Points = useStepTalkForMission1
+          ? Number(eventConfig.stepMissionPoints) || 100
+          : 100;
 
         return (
           <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between px-1">
-              <div className="flex items-baseline gap-2">
-                <span className="text-[22px] font-black text-sky-400 tracking-tight leading-none">
+            <div className="flex items-center justify-between px-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[20px] font-black text-sky-400 tracking-tight leading-none">
                   STEP 2
                 </span>
-                <span className="text-[14px] font-bold text-slate-200">
+                <span className="text-[13.5px] font-bold text-slate-200">
                   {isIndoorOnly
                     ? '실내 팀 시너지 미션'
                     : IS_PILOT_MODE
                     ? '1:30~2:20 트레킹 미션'
                     : '2:00~4:30 트레킹 미션'}
                 </span>
+                {activeStep === 2 && (
+                  <span className="text-[10.5px] font-black px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 animate-pulse">
+                    지금 진행
+                  </span>
+                )}
               </div>
-              <span className="text-[12.5px] text-slate-400">조별 각 +100pt</span>
+              <span className="text-[11.5px] text-slate-400">조 대표 1명 제출 · 각 +100pt</span>
             </div>
 
-            {/* 실외 버전 미션 1: 최고의 스토리 동료 추천 */}
-            {showOutdoorMissions && (
-              <button
-                type="button"
-                onClick={() => navigate('/people-quest')}
-                className="w-full text-left bg-[#171F32] border border-red-500/35 hover:border-red-400 rounded-2xl px-3.5 py-2.5 shadow-md active:scale-98 transition-all"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[14px] font-bold text-white whitespace-nowrap truncate">
-                    1. 최고의 스토리 동료 추천
-                  </h3>
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
-                    pqSubmitted
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                      : 'bg-red-500/20 text-red-300 border-red-500/40'
-                  }`}>
-                    {pqSubmitted ? '완료 (+100pt)' : '작성하기 →'}
-                  </span>
-                </div>
-              </button>
-            )}
+            {/* 미션 1 (통합): 스텝 & 토크 릴레이 ON 시 3단계 게이트+동료추천 통합 / OFF 시 기본 동료추천 */}
+            <button
+              type="button"
+              onClick={() => (useStepTalkForMission1 ? onOpenStepMissionModal() : navigate('/people-quest'))}
+              className={`w-full text-left rounded-2xl px-3.5 py-2.5 shadow-md active:scale-98 transition-all border ${
+                useStepTalkForMission1
+                  ? activeStep === 2 && !mission1Done
+                    ? 'bg-[#132235] border-cyan-400 ring-1 ring-cyan-400/30'
+                    : 'bg-[#132235] border-cyan-500/45 hover:border-cyan-400'
+                  : activeStep === 2 && !mission1Done
+                  ? 'bg-[#171F32] border-red-400/70 ring-1 ring-red-400/25'
+                  : 'bg-[#171F32] border-red-500/35 hover:border-red-400'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className={`text-[14px] font-bold whitespace-nowrap truncate ${useStepTalkForMission1 ? 'text-cyan-200' : 'text-white'}`}>
+                  {useStepTalkForMission1
+                    ? '1. 👟 스텝 & 토크 · 최고의 스토리 동료 추천'
+                    : '1. 최고의 스토리 동료 추천'}
+                </h3>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
+                  mission1Done
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                    : useStepTalkForMission1
+                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                    : 'bg-red-500/20 text-red-300 border-red-500/40'
+                }`}>
+                  {mission1Done ? `✓ 완료 (+${mission1Points}pt)` : useStepTalkForMission1 ? '미션 열기 →' : '작성하기 →'}
+                </span>
+              </div>
+            </button>
 
-            {/* 실외 버전 미션 2: 조별 단체사진 업로드 */}
+            {/* 미션 2: 조별 단체사진 업로드 */}
             {showOutdoorMissions && (
               <button
                 type="button"
                 onClick={onOpenThemeGardenModal}
-                className="w-full text-left bg-[#171F32] border border-pink-500/35 hover:border-pink-400 rounded-2xl px-3.5 py-2.5 shadow-md active:scale-98 transition-all"
+                className={`w-full text-left bg-[#171F32] rounded-2xl px-3.5 py-2.5 shadow-md active:scale-98 transition-all border ${
+                  activeStep === 2 && !themeGardenDone
+                    ? 'border-pink-400/70 ring-1 ring-pink-400/25'
+                    : 'border-pink-500/35 hover:border-pink-400'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-[14px] font-bold text-white whitespace-nowrap truncate">
@@ -371,29 +397,7 @@ const ActivitySection: React.FC<{
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                       : 'bg-pink-500/20 text-pink-300 border-pink-500/40'
                   }`}>
-                    {themeGardenDone ? '완료 (+100pt)' : '사진 등록 →'}
-                  </span>
-                </div>
-              </button>
-            )}
-
-            {/* 실내 미션 1: 스텝 & 토크 릴레이: 3단계 시너지 게이트 */}
-            {showStepBlock && (
-              <button
-                type="button"
-                onClick={onOpenStepMissionModal}
-                className="w-full text-left bg-[#132235] border border-cyan-500/45 hover:border-cyan-400 rounded-2xl px-3.5 py-2.5 shadow-md active:scale-98 transition-all"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-[14px] font-bold text-cyan-200 whitespace-nowrap truncate">
-                    👟 {isIndoorOnly ? '1. ' : ''}{eventConfig.stepMissionTitle || '스텝 & 토크 릴레이: 3단계 시너지 게이트'}
-                  </h3>
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
-                    stepMissionDone
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                      : 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
-                  }`}>
-                    {stepMissionDone ? `완료 (+${eventConfig.stepMissionPoints || 100}pt)` : '게이트 열기 →'}
+                    {themeGardenDone ? '✓ 완료 (+100pt)' : '사진 등록 →'}
                   </span>
                 </div>
               </button>
@@ -415,7 +419,7 @@ const ActivitySection: React.FC<{
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
                       : 'bg-purple-500/20 text-purple-300 border-purple-500/40'
                   }`}>
-                    {arMissionDone ? `완료 (+${eventConfig.arMissionPoints || 100}pt)` : 'AR 캡처 →'}
+                    {arMissionDone ? `✓ 완료 (+${eventConfig.arMissionPoints || 100}pt)` : 'AR 캡처 →'}
                   </span>
                 </div>
               </button>
@@ -424,47 +428,37 @@ const ActivitySection: React.FC<{
         );
       })()}
 
-      {/* ─── STEP 3 ─── */}
-      <div className="space-y-1.5">
-        <div className="flex items-baseline justify-between px-1">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[22px] font-black text-emerald-400 tracking-tight leading-none">
-              STEP 3
-            </span>
-            <span className="text-[14px] font-bold text-slate-200">
-              {FINAL_GATHERING_LABEL} 최종 집결
-            </span>
-          </div>
-          <span className="text-[12.5px] text-emerald-300 font-bold">
-            {isStep3Completed ? '집결 시간 도달' : `남은 시간 ${remainingTimeLeft}`}
+      {/* ─── STEP 3: 컴팩트 집결 체크포인트 배너 (중복 타이머 제거) ─── */}
+      <div className="flex items-center justify-between gap-2 bg-[#111A28] border border-emerald-500/25 rounded-xl px-3.5 py-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[13px] font-black text-emerald-400 whitespace-nowrap">STEP 3</span>
+          <span className="text-[13.5px] font-bold text-slate-200 truncate">
+            🏫 {IS_PILOT_MODE ? `${eventConfig.venueName || '연강원'} 강의장 최종 집결` : '세븐일레븐 앞 공터 최종 집결'}
           </span>
         </div>
-
-        <div className="bg-[#141C2B] border border-emerald-500/30 rounded-2xl px-3.5 py-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[16px] font-bold text-white">
-              {IS_PILOT_MODE ? '연강원 강의장 최종 집결' : '세븐일레븐 앞 공터 최종 집결'}
-            </span>
-            <span className="text-[12.5px] bg-emerald-500/20 text-emerald-300 px-2.5 py-0.5 rounded-full font-bold">
-              {isStep3Completed ? '집결 완료' : `${FINAL_GATHERING_LABEL}까지`}
-            </span>
-          </div>
-        </div>
+        <span className="text-[11.5px] bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full font-bold whitespace-nowrap shrink-0">
+          {isStep3Completed ? '집결 완료' : `${FINAL_GATHERING_LABEL}까지`}
+        </span>
       </div>
 
       {/* ─── STEP 4: 실시간 단체사진 투표 (및 연강원 Q2 퀴즈) ─── */}
       <div className="space-y-1.5">
-        <div className="flex items-baseline justify-between px-1">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[22px] font-black text-purple-400 tracking-tight leading-none">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <span className="text-[20px] font-black text-purple-400 tracking-tight leading-none">
               STEP 4
             </span>
-            <span className="text-[14px] font-bold text-slate-200">
+            <span className="text-[13.5px] font-bold text-slate-200">
               사진투표 & Quiz
             </span>
+            {activeStep === 4 && (
+              <span className="text-[10.5px] font-black px-2 py-0.5 rounded-full bg-purple-400 text-slate-950 animate-pulse">
+                지금 진행
+              </span>
+            )}
           </div>
-          <span className="text-[12.5px] text-purple-300 font-bold">
-            사진 {uploadedPhotosCount}/{WORKSHOP_TEAMS.length}조
+          <span className="text-[11.5px] text-purple-300 font-bold">
+            조 대표 1명 참여 · 사진 {uploadedPhotosCount}/{WORKSHOP_TEAMS.length}조
           </span>
         </div>
 
@@ -533,7 +527,7 @@ const ActivitySection: React.FC<{
           >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-[15px] font-bold text-white whitespace-nowrap truncate">
-                {isQ2Open ? 'Q2. 트래킹 Wrap-up 퀴즈' : '🔒 Q2. 트래킹 Wrap-up 퀴즈'}
+                {isQ2Open ? 'Q2. Wrap-up 퀴즈' : '🔒 Q2. Wrap-up 퀴즈'}
               </h3>
               <span className={`text-[11.5px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
                 !isQ2Open
@@ -903,13 +897,15 @@ const LearningLabSection: React.FC<{ learningRaw: any; teamId: string; participa
   );
 };
 
-// ─── 하단 3개 탭 네비게이션 ──────────────────────────────────
+// ─── 하단 탭 네비게이션 (홈 · 학습토의 · 코스지도 · 조별순위) ──────────────
 const BottomNav: React.FC<{ active: string }> = ({ active }) => {
   const navigate = useNavigate();
   const eventConfig = useEventConfig();
-  const showMapTab = eventConfig.step2Mode !== 'indoor';
+  const showLearningTab = eventConfig.learningDisplay !== 'off';
+  const showMapTab = eventConfig.step2Mode !== 'indoor' && eventConfig.learningDisplay !== 'learning-only';
   const NAV = [
     { key: '/',            icon: '🏠', label: '홈' },
+    ...(showLearningTab ? [{ key: '/learning',    icon: '📚', label: '학습토의' }] : []),
     ...(showMapTab ? [{ key: '/map',         icon: '🗺️', label: '코스지도' }] : []),
     { key: '/leaderboard', icon: '🏆', label: '조별순위' },
   ];
@@ -919,12 +915,12 @@ const BottomNav: React.FC<{ active: string }> = ({ active }) => {
         <button
           key={n.key}
           onClick={() => navigate(n.key)}
-          className={`flex flex-col items-center gap-1 px-5 transition-opacity ${
-            active === n.key ? 'opacity-100 font-bold' : 'opacity-40'
+          className={`flex flex-col items-center gap-1 px-3 transition-opacity ${
+            active === n.key ? 'opacity-100 font-bold' : 'opacity-45'
           }`}
         >
           <span className="text-xl">{n.icon}</span>
-          <span className={`text-[13.5px] ${active === n.key ? 'text-red-400 font-bold' : 'text-slate-400'}`}>
+          <span className={`text-[12.5px] whitespace-nowrap ${active === n.key ? 'text-red-400 font-bold' : 'text-slate-400'}`}>
             {n.label}
           </span>
         </button>
