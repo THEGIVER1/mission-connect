@@ -2,7 +2,6 @@ import React, { useMemo, useEffect, useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store/useAppStore';
 import { LiveBadge, Card, ScoreBar, AnimatedScoreCounter } from '../shared';
-import { CompletionCertificateModal } from '../common/CompletionCertificateModal';
 import { TutorialGroundRulesModal } from '../tutorial/TutorialGroundRulesModal';
 import { ThemeGardenMissionModal } from '../themeGarden/ThemeGardenMissionModal';
 import { PhotoVoteModal } from '../photoVote/PhotoVoteModal';
@@ -971,7 +970,6 @@ const Dashboard: React.FC = () => {
   const [rawSessionData, setRawSessionData] = useState<any>({});
   const [nowMs, setNowMs] = useState<number>(Date.now());
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [isCertModalOpen, setIsCertModalOpen] = useState(false);
   const [isTutorialModalOpen, setIsTutorialModalOpen] = useState(false);
   const [isThemeGardenModalOpen, setIsThemeGardenModalOpen] = useState(false);
   const [isStepMissionModalOpen, setIsStepMissionModalOpen] = useState(false);
@@ -1332,7 +1330,6 @@ const Dashboard: React.FC = () => {
           onOpenPhotoVoteModal={() => setIsPhotoVoteModalOpen(true)}
           onOpenWrapupQuizModal={() => setIsWrapupQuizModalOpen(true)}
           onOpenShortformModal={() => setIsShortformModalOpen(true)}
-          onOpenCertificate={() => setIsCertModalOpen(true)}
         />
       )}
       {/* 📚 팀빌딩 + 학습 병행 모드: 어드벤처 섬 아래 LEARNING LAB 노출 */}
@@ -1459,14 +1456,6 @@ const Dashboard: React.FC = () => {
       <MyProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
-      />
-
-      {/* 트레킹 완주 인증서 모달 */}
-      <CompletionCertificateModal
-        isOpen={isCertModalOpen}
-        onClose={() => setIsCertModalOpen(false)}
-        teamScore={teamScore}
-        totalMissions={totalMissions}
       />
     </div>
   );

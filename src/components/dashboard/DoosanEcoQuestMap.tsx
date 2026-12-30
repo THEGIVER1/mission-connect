@@ -36,7 +36,6 @@ interface Props {
   onOpenPhotoVoteModal: () => void;
   onOpenWrapupQuizModal: () => void;
   onOpenShortformModal: () => void;
-  onOpenCertificate: () => void;
 }
 
 /**
@@ -72,7 +71,6 @@ export const DoosanEcoQuestMap: React.FC<Props> = ({
   onOpenPhotoVoteModal,
   onOpenWrapupQuizModal,
   onOpenShortformModal,
-  onOpenCertificate,
 }) => {
   const navigate = useNavigate();
   const eventConfig = useEventConfig();
@@ -114,27 +112,6 @@ export const DoosanEcoQuestMap: React.FC<Props> = ({
 
   return (
     <div className="space-y-3">
-      {isAllCompleted && (
-        <div className="mx-3.5 bg-gradient-to-r from-[#005EB8] via-[#00A3E0] to-[#00A859] rounded-3xl p-3.5 flex items-center justify-between shadow-lg shadow-[#005EB8]/25">
-          <div className="flex items-center gap-2.5">
-            <span className="w-10 h-10 rounded-2xl bg-white/95 flex items-center justify-center text-2xl shadow-sm">
-              🏆
-            </span>
-            <div>
-              <h3 className="text-[14.5px] font-black text-white">5일 과정 완주 달성!</h3>
-              <p className="text-[11.5px] font-bold text-white/85">두산연강원 완주 증서를 확인하세요</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenCertificate}
-            className="px-3.5 py-2 bg-white text-[#005EB8] font-black text-[12px] rounded-2xl shadow active:scale-95 whitespace-nowrap"
-          >
-            증서 보기
-          </button>
-        </div>
-      )}
-
       {/* ─── 2.5D 두산 에코-캠퍼스 5일 로드맵 섬 ─── */}
       <div className="relative mx-2 rounded-[32px] overflow-hidden shadow-[0_14px_40px_rgba(0,94,184,0.14)] border border-white/85 bg-[#E6F1FC]">
         <img
@@ -413,14 +390,6 @@ export const DoosanEcoQuestMap: React.FC<Props> = ({
               <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-[#005EB8] text-white shrink-0">
                 {shortformSubmitted ? `투표 ${shortformVotesUsed}/2` : '참여 →'}
               </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenCertificate}
-              className="w-full py-2.5 rounded-2xl bg-slate-900 text-white font-black text-[13px] active:scale-[0.98]"
-            >
-              📜 5일 과정 두산연강원 디지털 수료증 보기
             </button>
           </div>
         )}
