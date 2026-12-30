@@ -538,3 +538,114 @@ export function calculateLeaderboardData(
 
   return { individuals, teams };
 }
+
+// ─────────────────────────────────────────────────────────────────
+// 🏆 5일 과정 일간 점수(DAY 1~5) & 5일 종합 점수 통합 계산 엔진
+// ─────────────────────────────────────────────────────────────────
+import { YEONKANG_GPS_TREASURES, SHORTFORM_VOTE_POINTS, type ProgramDay } from '../config/fiveDayConfig';
+
+export interface TeamFiveDayBreakdown {
+  teamId: string;
+  day1: number; // 팀빌딩: 그라운드룰/튜토리얼 + 스텝&토크/동료스토리추천
+  day2: number; // Credo 퀴즈 R1 + 연강원 GPS 보물찾기 6스팟
+  day3: number; // Credo 퀴즈 R2 + 팀 올림픽 종목 합계
+  day4: number; // 단체사진 제출 + 포토 콘테스트 득표 + Wrap-up 퀴즈
+  day5: number; // Credo 숏폼 출품(+100pt) + 숏폼 투표 득표(+200pt/표)
+  learning: number; // 과목별 학습 토의 보너스
+  total: number;
+}
+
+export function calculateFiveDayScores(rawSessionData: any = {}): {
+  byTeam: Record<string, TeamFiveDayBreakdown>;
+  getTeamsForView: (mode: 'daily' | 'total', day: ProgramDay, baseTeams: Team[]) => Team[];
+} {
+  const data = rawSessionData && typeof rawSessionData === 'object' ? rawSessionData : {};
+  const photoVoteCounts = calculatePhotoVoteCounts(data.photoVotes || {});
+
+  // 5일차 숏폼 투표 집계 (자기 조 제외 최대 2표)
+  const shortformVoteCounts: Record<string, number> = {};
+  WORKSHOP_TEAMS.forEach(t => { shortformVoteCounts[t.id] = 0; });
+  if (data.shortformVotes && typeof data.shortformVotes === 'object') {
+    Object.entries(data.shortformVotes).forEach(([voterKey, rec]: [string, any]) => {
+      const voterTeam = normalizeTeamId(voterKey);
+      const targets = getVotedTeamIdsFromVoteRecord(rec);
+      targets.forEach(tid => {
+        if (tid !== voterTeam) {
+          shortformVoteCounts[tid] = (shortformVoteCounts[tid] || 0) + 1;
+        }
+      });
+    });
+  }
+
+  const byTeam: Record<string, TeamFiveDayBreakdown> = {};
+
+  WORKSHOP_TEAMS.forEach(wt => {
+    const tid = wt.id;
+
+    // DAY 1: 그라운드룰/튜토리얼(100) + 동료스토리/스텝토크(100)
+    const d1Tutorial = data.tutorials?.[tid]?.completed || data.groundRules?.[tid] ? 100 : 0;
+    const d1Story =
+      isPqSubmittedForTeam(tid, data.peopleQuest || {}) || isStepMissionDoneForTeam(tid, data.stepMissions || {})
+        ? 100
+        : 0;
+    const day1 = d1Tutorial + d1Story;
+
+    // DAY 2: Credo 퀴즈 Round 1 + 연강원 GPS 보물찾기 6스팟
+    const r1Rec = data.credoQuizzes?.round1?.[tid];
+    const d2Quiz = Number(r1Rec?.score) || 0;
+    const gpsTeam = data.gpsTreasures?.[tid] || {};
+    const d2Gps = YEONKANG_GPS_TREASURES.reduce((acc, spot) => {
+      return acc + (gpsTeam[spot.id]?.found ? spot.points : 0);
+    }, 0);
+    const day2 = d2Quiz + d2Gps;
+
+    // DAY 3: Credo 퀴즈 Round 2 + 팀 올림픽 종목별 점수 합산
+    const r2Rec = data.credoQuizzes?.round2?.[tid];
+    const d3Quiz = Number(r2Rec?.score) || 0;
+    const olyTeam = data.olympicScores?.[tid] || {};
+    const d3Olympic = Object.values(olyTeam).reduce((acc: number, v: any) => acc + (Number(v) || 0), 0);
+    const day3 = d3Quiz + d3Olympic;
+
+    // DAY 4: 단체사진 제출(+100) + 포토 투표 득표(+200/표) + Wrap-up 퀴즈
+    const d4Photo = isThemeGardenDoneForTeam(tid, data.themeGardenPhotos || {}) ? 100 : 0;
+    const d4Votes = (photoVoteCounts[tid] || 0) * PHOTO_VOTE_POINTS_PER_VOTE;
+    const d4Wrapup = getWrapupQuizScoreForTeam(tid, data.wrapupQuizzes || {}).points;
+    const day4 = d4Photo + d4Votes + d4Wrapup;
+
+    // DAY 5: 숏폼 썸네일 출품(+100) + 숏폼 투표 득표(+200/표)
+    const d5Submit = data.shortforms?.[tid]?.title ? 100 : 0;
+    const d5Votes = (shortformVoteCounts[tid] || 0) * SHORTFORM_VOTE_POINTS;
+    const day5 = d5Submit + d5Votes;
+
+    // 학습 토의 보너스
+    const learning = getLearningScoreForTeam(tid, data.learning || {}).points;
+
+    byTeam[tid] = {
+      teamId: tid,
+      day1,
+      day2,
+      day3,
+      day4,
+      day5,
+      learning,
+      total: day1 + day2 + day3 + day4 + day5 + learning,
+    };
+  });
+
+  const getTeamsForView = (mode: 'daily' | 'total', day: ProgramDay, baseTeams: Team[]): Team[] => {
+    const key = (`day${day}` as 'day1' | 'day2' | 'day3' | 'day4' | 'day5');
+    const list = baseTeams.map(t => {
+      const b = byTeam[t.id];
+      const sc = b ? (mode === 'daily' ? b[key] : b.total) : t.score;
+      return { ...t, score: sc };
+    });
+    list.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+    let currentRank = 1;
+    return list.map((t, idx) => {
+      if (idx > 0 && t.score < list[idx - 1].score) currentRank = idx + 1;
+      return { ...t, rank: currentRank };
+    });
+  };
+
+  return { byTeam, getTeamsForView };
+}

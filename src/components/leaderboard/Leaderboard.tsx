@@ -13,10 +13,13 @@ import {
 } from '../../config/workshopConfig';
 import {
   calculateLeaderboardData,
+  calculateFiveDayScores,
   normalizeTeamId,
   isPqSubmittedForTeam,
   calculatePhotoVoteCounts,
 } from '../../utils/scoreCalculator';
+import { useEventConfig } from '../../hooks/useEventConfig';
+import type { ProgramDay } from '../../config/fiveDayConfig';
 import type { Team } from '../../types';
 import { getTeamMascot } from '../../config/teamMascots';
 import { CharacterRaceTrack } from '../shared/CharacterRaceTrack';
@@ -264,7 +267,16 @@ const Leaderboard: React.FC = () => {
   const [stepMissionsData, setStepMissionsData] = useState<Record<string, any>>({});
   const [arMissionsData, setArMissionsData] = useState<Record<string, any>>({});
   const [learningData, setLearningData] = useState<Record<string, any>>({});
+  const [rawSession, setRawSession] = useState<any>({});
+  const eventConfig = useEventConfig();
+  const currentProgramDay = (eventConfig.currentProgramDay || 1) as ProgramDay;
+  const [rankViewMode, setRankViewMode] = useState<'daily' | 'total'>('daily');
+  const [selectedRankDay, setSelectedRankDay] = useState<ProgramDay>(currentProgramDay);
   const dbUrl = FIREBASE_DB_URL;
+
+  useEffect(() => {
+    setSelectedRankDay(currentProgramDay);
+  }, [currentProgramDay]);
 
   const isMyTeamPqSubmitted = useMemo(() => {
     return isPqSubmittedForTeam(myTeamId, peopleQuestsData) || isPeopleQuestSubmitted;
@@ -328,7 +340,8 @@ const Leaderboard: React.FC = () => {
             setTutorialsData(data.tutorials || {});
             setStepMissionsData(data.stepMissions || {});
             setArMissionsData(data.arMissions || {});
-        setLearningData(data.learning || {});
+            setLearningData(data.learning || {});
+            setRawSession(data);
           }
         }
       } catch (err) {
@@ -359,7 +372,8 @@ const Leaderboard: React.FC = () => {
             setTutorialsData(data.tutorials || {});
             setStepMissionsData(data.stepMissions || {});
             setArMissionsData(data.arMissions || {});
-        setLearningData(data.learning || {});
+            setLearningData(data.learning || {});
+            setRawSession(data);
           }
         }
       );
@@ -389,14 +403,60 @@ const Leaderboard: React.FC = () => {
         </div>
       </header>
 
+      {/* 일간(DAY 1~5) / 5일 종합 순위 전환 바 */}
+      <div className="px-3.5 pt-2 flex-shrink-0 space-y-1.5">
+        <div className="grid grid-cols-2 gap-1.5 bg-white/95 p-1 rounded-2xl border border-[#005EB8]/15 shadow-sm">
+          <button
+            type="button"
+            onClick={() => setRankViewMode('daily')}
+            className={`py-1.5 rounded-xl text-[12px] font-black transition-all ${
+              rankViewMode === 'daily' ? 'bg-[#005EB8] text-white shadow' : 'text-slate-500'
+            }`}
+          >
+            🏆 일간 순위 (DAY {selectedRankDay})
+          </button>
+          <button
+            type="button"
+            onClick={() => setRankViewMode('total')}
+            className={`py-1.5 rounded-xl text-[12px] font-black transition-all ${
+              rankViewMode === 'total' ? 'bg-[#005EB8] text-white shadow' : 'text-slate-500'
+            }`}
+          >
+            👑 5일 종합 순위
+          </button>
+        </div>
+        {rankViewMode === 'daily' && (
+          <div className="grid grid-cols-5 gap-1">
+            {([1, 2, 3, 4, 5] as ProgramDay[]).map(d => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setSelectedRankDay(d)}
+                className={`py-1 rounded-xl text-[11px] font-black border transition-all ${
+                  selectedRankDay === d
+                    ? 'bg-[#005EB8] text-white border-[#005EB8]'
+                    : 'bg-white/90 text-slate-600 border-[#005EB8]/15'
+                }`}
+              >
+                DAY {d}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* 통계 */}
       <div className="flex-shrink-0">
-        <StatsRow teams={computedTeams} />
+        <StatsRow teams={calculateFiveDayScores(rawSession).getTeamsForView(rankViewMode, selectedRankDay, computedTeams)} />
       </div>
 
       {/* 조별 순위 본문 콘텐츠 */}
       <div className="flex-1 overflow-y-auto">
-        <TeamTab teams={computedTeams} myTeamId={myTeamId} photoVotes={photoVotesData} />
+        <TeamTab
+          teams={calculateFiveDayScores(rawSession).getTeamsForView(rankViewMode, selectedRankDay, computedTeams)}
+          myTeamId={myTeamId}
+          photoVotes={photoVotesData}
+        />
       </div>
 
       <BottomNav active="/leaderboard" />

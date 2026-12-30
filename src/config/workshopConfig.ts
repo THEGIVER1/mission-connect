@@ -454,6 +454,10 @@ export interface RemoteEventConfig {
   activeLearningSubjectId: string;
   learningCanvasPoints: number;
   learningStampPoints: number;
+  currentProgramDay?: 1 | 2 | 3 | 4 | 5;
+  credoR1Open?: boolean;
+  credoR2Open?: boolean;
+  shortformVoteOpen?: boolean;
   updatedAt?: string;
 }
 
@@ -486,14 +490,18 @@ export const DEFAULT_EVENT_CONFIG: RemoteEventConfig = {
   stepMissionTitle: '스텝 & 토크 릴레이: 3단계 시너지 게이트',
   stepMissionTarget: 300,
   stepMissionPoints: 100,
-  enableArMission: false,
-  arMissionTitle: '웹 AR 360° 가치 캡처 & 홀로그램 스냅샷',
+  enableArMission: true,
+  arMissionTitle: '두산연강원 GPS 보물찾기 (6스팟 사진 촬영)',
   arMissionPoints: 100,
   learningDisplay: 'with-teambuilding',
   learningSubjects: DEFAULT_LEARNING_SUBJECTS.map(s => createLearningSubject(s)),
   activeLearningSubjectId: DEFAULT_LEARNING_SUBJECTS[0].id,
   learningCanvasPoints: 100,
   learningStampPoints: 50,
+  currentProgramDay: 1,
+  credoR1Open: true,
+  credoR2Open: true,
+  shortformVoteOpen: true,
 };
 
 export const LIVE_EVENT_CONFIG: RemoteEventConfig = {

@@ -15,6 +15,8 @@ import {
 } from '../../config/workshopConfig';
 import { EventSettingsPanel } from './EventSettingsPanel';
 import { LearningAdminPanel } from './LearningAdminPanel';
+import { FiveDayAdminPanel } from './FiveDayAdminPanel';
+import type { ProgramDay } from '../../config/fiveDayConfig';
 import { exportLearningCsv } from '../learning/learningExport';
 import { useEventConfig } from '../../hooks/useEventConfig';
 import {
@@ -102,7 +104,7 @@ interface ThemeGardenPhotoRecord {
   caption?: string;
 }
 
-type AdminTab = 'teams' | 'groundRules' | 'themeGardenGallery' | 'myInfoList' | 'peopleQuest' | 'broadcast' | 'quizMaster' | 'learning' | 'settings';
+type AdminTab = 'fiveDay' | 'teams' | 'groundRules' | 'themeGardenGallery' | 'myInfoList' | 'peopleQuest' | 'broadcast' | 'quizMaster' | 'learning' | 'settings';
 
 const AdminScreen: React.FC = () => {
   const navigate = useNavigate();
@@ -154,11 +156,14 @@ const AdminScreen: React.FC = () => {
   const [broadcastMessage, setBroadcastMessage] = useState<string>('');
   const [broadcastType, setBroadcastType] = useState<'info' | 'urgent' | 'photo' | 'dinner'>('info');
   const [isSendingBroadcast, setIsSendingBroadcast] = useState<boolean>(false);
+  const [rawSessionSnapshot, setRawSessionSnapshot] = useState<any>({});
+  const adminEventConfig = useEventConfig();
 
   const dbUrl = FIREBASE_DB_URL;
 
   const processAdminData = useCallback((data: any) => {
     if (!data || typeof data !== 'object') return;
+    setRawSessionSnapshot(data);
     if (data.participants && typeof data.participants === 'object') {
       setRawParticipantsMap(data.participants);
     } else {
@@ -1968,6 +1973,17 @@ const AdminScreen: React.FC = () => {
           <span>토의·학습데이터</span>
         </button>
         <button
+          onClick={() => setActiveTab('fiveDay')}
+          className={`py-2.5 rounded-xl transition-all text-center flex items-center justify-center gap-1 ${
+            activeTab === 'fiveDay'
+              ? 'bg-[#005EB8] text-white font-black shadow-lg ring-1 ring-sky-300'
+              : 'bg-[#161F33] text-sky-300 hover:text-white border border-sky-500/30'
+          }`}
+        >
+          <span>🗓️</span>
+          <span>5일운영·시상</span>
+        </button>
+        <button
           onClick={() => setActiveTab('settings')}
           className={`py-2.5 rounded-xl transition-all text-center flex items-center justify-center gap-1 ${
             activeTab === 'settings' ? 'bg-indigo-600 text-white font-black shadow-lg ring-1 ring-indigo-400' : 'bg-[#161F33] text-indigo-300 hover:text-white border border-indigo-500/30'
@@ -1980,6 +1996,32 @@ const AdminScreen: React.FC = () => {
 
       {/* 탭 컨텐츠 */}
       <div className="p-4 md:p-6 space-y-4 flex-1 overflow-y-auto">
+        {activeTab === 'fiveDay' && (
+          <FiveDayAdminPanel
+            currentDay={(adminEventConfig.currentProgramDay || 1) as ProgramDay}
+            olympicScores={rawSessionSnapshot?.olympicScores || {}}
+            rawSessionData={rawSessionSnapshot}
+            baseTeams={computedTeams}
+            onChangeDay={async (day) => {
+              const nextCfg = { ...LIVE_EVENT_CONFIG, currentProgramDay: day, updatedAt: new Date().toISOString() };
+              applyRemoteEventConfig(nextCfg);
+              await fetch(`${dbUrl}/sessions/trekking2026/eventConfig.json`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ currentProgramDay: day, updatedAt: nextCfg.updatedAt }),
+              });
+              try {
+                await update(ref(rtdb, 'sessions/trekking2026/eventConfig'), { currentProgramDay: day, updatedAt: nextCfg.updatedAt });
+              } catch {}
+            }}
+            onRefresh={() => {
+              fetch(`${dbUrl}/sessions/trekking2026.json?t=${Date.now()}`, { cache: 'no-store' })
+                .then(r => r.json())
+                .then(processAdminData)
+                .catch(() => {});
+            }}
+          />
+        )}
         {activeTab === 'settings' && <EventSettingsPanel />}
         {activeTab === 'learning' && <LearningAdminPanel onGoSettings={() => setActiveTab('settings')} />}
 

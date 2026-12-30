@@ -9,6 +9,10 @@ import { PhotoVoteModal } from '../photoVote/PhotoVoteModal';
 import { YeonkangWrapupQuizModal } from '../photoVote/YeonkangWrapupQuizModal';
 import { StepEnergyMissionModal } from '../missions/StepEnergyMissionModal';
 import { WebArTreasureModal } from '../missions/WebArTreasureModal';
+import { CredoQuizModal } from '../missions/CredoQuizModal';
+import { OlympicScoreModal } from '../missions/OlympicScoreModal';
+import { ShortformAwardsModal } from '../missions/ShortformAwardsModal';
+import { YEONKANG_GPS_TREASURES, type ProgramDay } from '../../config/fiveDayConfig';
 import { onValue, ref, update } from 'firebase/database';
 import { rtdb, FIREBASE_DB_URL } from '../../lib/firebase';
 import {
@@ -26,6 +30,7 @@ import {
 } from '../../config/workshopConfig';
 import {
   calculateLeaderboardData,
+  calculateFiveDayScores,
   normalizeTeamId,
   isPqSubmittedForTeam,
   isThemeGardenDoneForTeam,
@@ -973,7 +978,13 @@ const Dashboard: React.FC = () => {
   const [isArMissionModalOpen, setIsArMissionModalOpen] = useState(false);
   const [isPhotoVoteModalOpen, setIsPhotoVoteModalOpen] = useState(false);
   const [isWrapupQuizModalOpen, setIsWrapupQuizModalOpen] = useState(false);
-  const learningDisplay = useEventConfig().learningDisplay || 'off';
+  const [credoQuizRound, setCredoQuizRound] = useState<1 | 2 | null>(null);
+  const [isOlympicModalOpen, setIsOlympicModalOpen] = useState(false);
+  const [isShortformModalOpen, setIsShortformModalOpen] = useState(false);
+  const [raceMode, setRaceMode] = useState<'daily' | 'total'>('daily');
+  const eventConfig = useEventConfig();
+  const learningDisplay = eventConfig.learningDisplay || 'off';
+  const currentProgramDay = (eventConfig.currentProgramDay || 1) as ProgramDay;
 
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
@@ -1032,13 +1043,33 @@ const Dashboard: React.FC = () => {
     );
   }, [rawSessionData, participantName, participantCompany, teamId, answeredQuizIds, isPeopleQuestSubmitted]);
 
-  // 2. 파생 점수 및 상태 산출 (모두 조별 기준)
+  // 2. 파생 점수 및 상태 산출 (5일 일간/종합 2트랙 통합)
+  const fiveDay = useMemo(() => calculateFiveDayScores(rawSessionData), [rawSessionData]);
+  const displayTeams = useMemo(
+    () => fiveDay.getTeamsForView(raceMode, currentProgramDay, teams),
+    [fiveDay, raceMode, currentProgramDay, teams]
+  );
+
   const myRankObj = useMemo(() => {
-    return teams.find(t => t.id === teamId) || teams[0];
-  }, [teams, teamId]);
+    return displayTeams.find(t => t.id === teamId) || displayTeams[0];
+  }, [displayTeams, teamId]);
 
   const teamScore = myRankObj ? myRankObj.score : 0;
   const teamRank = myRankObj ? myRankObj.rank : 1;
+
+  const gpsFoundCount = useMemo(() => {
+    const rec = rawSessionData?.gpsTreasures?.[teamId] || {};
+    return YEONKANG_GPS_TREASURES.filter(s => rec[s.id]?.found).length;
+  }, [rawSessionData, teamId]);
+
+  const credoR1Rec = rawSessionData?.credoQuizzes?.round1?.[teamId];
+  const credoR2Rec = rawSessionData?.credoQuizzes?.round2?.[teamId];
+  const olympicTotal = useMemo(() => {
+    const rec = rawSessionData?.olympicScores?.[teamId] || {};
+    return Object.values(rec).reduce((sum: number, v: any) => sum + (Number(v) || 0), 0);
+  }, [rawSessionData, teamId]);
+  const shortformSubmitted = !!rawSessionData?.shortforms?.[teamId]?.title;
+  const shortformVotesUsed = getVotedTeamIdsFromVoteRecord(rawSessionData?.shortformVotes?.[teamId]).length;
 
   const pqSubmitted = useMemo(() => {
     const quests = (rawSessionData?.peopleQuest && typeof rawSessionData.peopleQuest === 'object')
@@ -1232,10 +1263,35 @@ const Dashboard: React.FC = () => {
         teamRank={teamRank}
       />
 
-      {/* 🏃 실시간 6개 조 두산 탐험대 캐릭터 레이스 */}
-      <div className="px-3.5 pt-1.5 pb-2.5">
+      {/* 🏃 실시간 6개 조 두산 탐험대 캐릭터 레이스 + 일간/종합 토글 */}
+      <div className="px-3.5 pt-1.5 pb-2.5 space-y-1.5">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[11.5px] font-black text-[#005EB8]">
+            🗓️ 현재 진행: DAY {currentProgramDay}
+          </span>
+          <div className="inline-flex bg-white/90 border border-[#005EB8]/20 rounded-full p-0.5 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setRaceMode('daily')}
+              className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black transition-all ${
+                raceMode === 'daily' ? 'bg-[#005EB8] text-white' : 'text-slate-500'
+              }`}
+            >
+              오늘 (DAY {currentProgramDay})
+            </button>
+            <button
+              type="button"
+              onClick={() => setRaceMode('total')}
+              className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-black transition-all ${
+                raceMode === 'total' ? 'bg-[#005EB8] text-white' : 'text-slate-500'
+              }`}
+            >
+              5일 종합
+            </button>
+          </div>
+        </div>
         <CharacterRaceTrack
-          teams={teams}
+          teams={displayTeams}
           myTeamId={teamId}
           compact
           onClick={() => navigate('/leaderboard')}
@@ -1249,24 +1305,33 @@ const Dashboard: React.FC = () => {
       {learningDisplay !== 'learning-only' && (
         <DoosanEcoQuestMap
           teamId={teamId}
+          currentDay={currentProgramDay}
           hasTutorialDone={hasTutorialDone}
           hasGroundRulesDone={hasGroundRulesDone}
           themeGardenDone={themeGardenDone}
           pqSubmitted={pqSubmitted}
           stepMissionDone={stepMissionDone}
+          gpsFoundCount={gpsFoundCount}
+          credoR1Done={!!credoR1Rec?.completed}
+          credoR1Score={Number(credoR1Rec?.score) || 0}
+          credoR2Done={!!credoR2Rec?.completed}
+          credoR2Score={Number(credoR2Rec?.score) || 0}
+          olympicTotal={olympicTotal}
+          shortformSubmitted={shortformSubmitted}
+          shortformVotesUsed={shortformVotesUsed}
           isAllCompleted={isAllCompleted}
           uploadedPhotosCount={uploadedPhotosCount}
           myTeamVotesUsed={myTeamVotesUsed}
           myWrapupQuizPoints={myWrapupQuizInfo.points}
           myWrapupQuizDone={myWrapupQuizInfo.completed}
-          isStep3Completed={isStep3Completed}
-          isStep4Open={isStep4Open}
-          remainingTimeLeft={formattedTimeLeft}
           onOpenTutorialModal={() => setIsTutorialModalOpen(true)}
           onOpenThemeGardenModal={() => setIsThemeGardenModalOpen(true)}
           onOpenStepMissionModal={() => setIsStepMissionModalOpen(true)}
+          onOpenCredoQuiz={(r) => setCredoQuizRound(r)}
+          onOpenOlympicModal={() => setIsOlympicModalOpen(true)}
           onOpenPhotoVoteModal={() => setIsPhotoVoteModalOpen(true)}
           onOpenWrapupQuizModal={() => setIsWrapupQuizModalOpen(true)}
+          onOpenShortformModal={() => setIsShortformModalOpen(true)}
           onOpenCertificate={() => setIsCertModalOpen(true)}
         />
       )}
@@ -1321,6 +1386,46 @@ const Dashboard: React.FC = () => {
         teamId={teamId}
         participantName={participantName}
         onMissionUpdated={() => {
+          fetch(`${dbUrl}/sessions/trekking2026.json?t=${Date.now()}`, { cache: 'no-store' })
+            .then(res => res.json())
+            .then(processSessionData)
+            .catch(() => {});
+        }}
+      />
+
+      {/* 📘 DAY 2 / DAY 3: 두산 Credo 라이브 퀴즈 모달 (조 대표 제출) */}
+      <CredoQuizModal
+        isOpen={credoQuizRound !== null}
+        round={credoQuizRound || 1}
+        onClose={() => setCredoQuizRound(null)}
+        teamId={teamId}
+        participantName={participantName}
+        onSubmitted={() => {
+          fetch(`${dbUrl}/sessions/trekking2026.json?t=${Date.now()}`, { cache: 'no-store' })
+            .then(res => res.json())
+            .then(processSessionData)
+            .catch(() => {});
+        }}
+      />
+
+      {/* 🏅 DAY 3 오후: 두산 팀 올림픽 라이브 스코어보드 */}
+      <OlympicScoreModal
+        isOpen={isOlympicModalOpen}
+        onClose={() => setIsOlympicModalOpen(false)}
+        olympicScores={rawSessionData?.olympicScores || {}}
+        myTeamId={teamId}
+      />
+
+      {/* 🎬 DAY 5: 두산 Credo 숏폼 어워즈 (썸네일 출품 + 실시간 투표) */}
+      <ShortformAwardsModal
+        isOpen={isShortformModalOpen}
+        onClose={() => setIsShortformModalOpen(false)}
+        teamId={teamId}
+        participantName={participantName}
+        shortforms={rawSessionData?.shortforms || {}}
+        shortformVotes={rawSessionData?.shortformVotes || {}}
+        voteOpen={eventConfig.shortformVoteOpen !== false}
+        onUpdated={() => {
           fetch(`${dbUrl}/sessions/trekking2026.json?t=${Date.now()}`, { cache: 'no-store' })
             .then(res => res.json())
             .then(processSessionData)
