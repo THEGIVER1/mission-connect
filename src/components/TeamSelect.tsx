@@ -12,6 +12,9 @@ import {
   IS_PILOT_MODE,
 } from '../config/workshopConfig';
 import { createParticipantId, sanitizeFirebaseKey } from '../utils/scoreCalculator';
+import doosanLogo from '../assets/Doosan_Logo.jpg';
+import { getTeamMascot } from '../config/teamMascots';
+import { MascotCharacter } from './shared/MascotCharacter';
 
 const COMPANIES = WORKSHOP_COMPANIES;
 const TEAMS = WORKSHOP_TEAMS;
@@ -187,106 +190,114 @@ const TeamSelect: React.FC = () => {
 
   const renderTeamCard = (team: WorkshopTeamConfig) => {
     const isSel = selectedTeamId === team.id;
+    const mascot = getTeamMascot(team.id);
     return (
       <button
         key={team.id}
         type="button"
         onClick={() => setSelectedTeamId(team.id)}
-        className="w-full rounded-xl border p-3 text-left transition-all active:scale-98"
-        style={isSel
-          ? { borderColor: team.color, background: `${team.color}18`, boxShadow: `0 2px 10px ${team.color}20` }
-          : { borderColor: 'rgba(255,255,255,0.08)', background: '#1A2235' }}>
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold text-white"
-               style={{
-                 background: team.color,
-               }}>
-            {team.shortCode}
-          </div>
-          <div className="flex-1">
-            <span className="text-[17px] font-bold text-white">{team.name}</span>
-            {IS_PILOT_MODE && team.courseDistance && <span className="text-[12.5px] ml-2 text-slate-400">({team.courseDistance})</span>}
-          </div>
-          <div className="w-5 h-5 rounded-full border flex items-center justify-center"
-               style={{
-                 borderColor: isSel ? team.color : 'rgba(255,255,255,0.2)',
-                 background: isSel ? team.color : 'transparent',
-               }}>
-            {isSel && <span className="text-white text-[12.5px] font-bold">✓</span>}
-          </div>
+        className={`w-full rounded-2xl border-2 p-2.5 text-center transition-all active:scale-95 flex flex-col items-center gap-1 shadow-sm ${
+          isSel
+            ? 'bg-white shadow-md scale-[1.02]'
+            : 'bg-white/90 border-[#005EB8]/15 hover:border-[#005EB8]/40'
+        }`}
+        style={isSel ? { borderColor: '#005EB8', boxShadow: '0 6px 18px rgba(0,94,184,0.22)' } : undefined}
+      >
+        <div
+          className="w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm"
+          style={{ backgroundColor: mascot.softBg }}
+        >
+          <MascotCharacter teamId={team.id} size={50} className={isSel ? 'animate-mascot-bounce' : ''} />
         </div>
+        <span className="text-[14.5px] font-black text-slate-800 leading-tight">{team.name}</span>
+        <span className="text-[10.5px] font-bold" style={{ color: mascot.accent }}>
+          {mascot.name}
+        </span>
+        {isSel && (
+          <span className="text-[10px] font-black text-white bg-[#005EB8] px-2 py-0.5 rounded-full mt-0.5">
+            ✓ 선택됨
+          </span>
+        )}
       </button>
     );
   };
 
   return (
-    <div className="max-w-[430px] mx-auto bg-[#0D1117] min-h-screen flex flex-col text-slate-100">
+    <div className="max-w-[430px] mx-auto bg-gradient-to-b from-[#E2EFFB] via-[#EEF6FD] to-[#F7FAF8] min-h-screen flex flex-col text-slate-800">
 
-      {/* 상단 브랜딩 헤더 */}
-      <div className="relative bg-[#13192A] px-5 pt-8 pb-5 text-center">
-        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-red-600 to-orange-500" />
-        <p style={{ color: '#005EB8', fontSize: '32px', fontWeight: '900', letterSpacing: '3px', fontStyle: 'italic', marginBottom: '4px' }}>
-          DOOSAN
-        </p>
-        <p className="text-[14px] text-white tracking-[4px] font-bold uppercase mb-2">
-          {IS_PILOT_MODE ? '연강원 TEAM ACTIVITY' : '2026 CHRO TREKKING'}
-        </p>
-        <div className="flex items-center justify-center gap-1.5">
-          <span className="text-[12.5px] bg-[#1A2235] border border-white/8 rounded-full px-2.5 py-0.5 text-slate-400">
-            {IS_PILOT_MODE ? '🌲 두산연강원 · 두산 저수지' : '🌲 서울대공원 · 국립현대미술관'}
-          </span>
-          <span className="text-[12.5px] bg-[#1A2235] border border-white/8 rounded-full px-2.5 py-0.5 text-slate-400">
-            {IS_PILOT_MODE ? '🕐 오후 1:00 ~ 3:00' : '👥 CHRO 부문 워크샵'}
-          </span>
+      {/* 상단 두산 공식 CI 브랜딩 헤더 (Endeavour Blue #005EB8) */}
+      <div className="px-4 pt-5 pb-3 text-center">
+        <div className="bg-white/95 backdrop-blur-md border border-[#005EB8]/15 rounded-3xl px-5 py-5 shadow-[0_10px_28px_rgba(0,94,184,0.10)]">
+          <div className="flex items-center justify-center gap-2 mb-1.5">
+            <img
+              src={doosanLogo}
+              alt="DOOSAN"
+              className="h-7 object-contain select-none mix-blend-multiply"
+            />
+            <span className="text-[13px] font-black text-[#005EB8] bg-[#E6F1FC] border border-[#005EB8]/20 px-2.5 py-0.5 rounded-full">
+              연강원
+            </span>
+          </div>
+          <p className="text-[12px] text-[#005EB8] tracking-[3px] font-black uppercase mb-3">
+            {IS_PILOT_MODE ? 'YEONKANGWON TEAM ACTIVITY' : '2026 CHRO TREKKING'}
+          </p>
+          <div className="flex items-center justify-center gap-1.5 flex-wrap">
+            <span className="text-[11.5px] bg-[#E6F1FC] border border-[#005EB8]/20 rounded-full px-2.5 py-0.5 text-slate-700 font-bold">
+              {IS_PILOT_MODE ? '🌲 두산연강원 · 두산 저수지' : '🌲 서울대공원 · 국립현대미술관'}
+            </span>
+            <span className="text-[11.5px] bg-[#E3F8EE] border border-[#00A859]/25 rounded-full px-2.5 py-0.5 text-[#007A40] font-bold">
+              {IS_PILOT_MODE ? '🕐 오후 1:00 ~ 3:00' : '👥 CHRO 부문 워크샵'}
+            </span>
+          </div>
         </div>
       </div>
 
       {/* 스텝 인디케이터 (2단계) */}
-      <div className="flex items-center justify-center gap-3 pt-4 pb-2 border-b border-white/5 bg-[#101626]">
+      <div className="flex items-center justify-center gap-3 py-2.5 px-4">
         <div className="flex items-center gap-1.5">
-          <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[12.5px] font-bold
-            ${step === 'info' ? 'bg-red-500 text-white' : 'bg-green-500 text-white'}`}>
+          <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-black shadow-sm
+            ${step === 'info' ? 'bg-[#005EB8] text-white' : 'bg-[#00A859] text-white'}`}>
             {step === 'info' ? '1' : '✓'}
           </div>
-          <span className={`text-[13.5px] ${step === 'info' ? 'text-white font-bold' : 'text-slate-400'}`}>기본 정보</span>
+          <span className={`text-[13px] ${step === 'info' ? 'text-slate-900 font-extrabold' : 'text-slate-500 font-bold'}`}>기본 정보</span>
         </div>
-        <div className="w-8 h-0.5 bg-slate-700" />
+        <div className="w-8 h-0.5 bg-[#005EB8]/25 rounded-full" />
         <div className="flex items-center gap-1.5">
-          <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[12.5px] font-bold
-            ${step === 'myinfo' ? 'bg-red-500 text-white' : 'bg-slate-700 text-slate-500'}`}>
+          <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-black shadow-sm
+            ${step === 'myinfo' ? 'bg-[#005EB8] text-white' : 'bg-white border border-[#005EB8]/25 text-slate-400'}`}>
             2
           </div>
-          <span className={`text-[13.5px] ${step === 'myinfo' ? 'text-white font-bold' : 'text-slate-500'}`}>나의 정보 입력 (4문항)</span>
+          <span className={`text-[13px] ${step === 'myinfo' ? 'text-slate-900 font-extrabold' : 'text-slate-400 font-bold'}`}>나의 정보 (4문항)</span>
         </div>
       </div>
 
       {/* STEP 1: 참가자 기본 정보 입력 & 조 선택 */}
       {step === 'info' && (
-        <div className="px-5 pt-4 flex flex-col gap-3.5 flex-1 overflow-y-auto pb-6">
+        <div className="px-4 pt-2 flex flex-col gap-3.5 flex-1 overflow-y-auto pb-8">
           {/* 이미 로그인된 세션이 있는 경우 바로가기 & 수정 카드 */}
           {myTeam && participantName && (
-            <div className="bg-[#1A2235] border border-red-500/30 rounded-2xl p-4 text-center space-y-2.5 shadow-lg">
-              <span className="text-[12.5px] bg-green-500/15 text-green-400 border border-green-500/30 px-2.5 py-0.5 rounded-full font-bold">
+            <div className="bg-white border border-[#005EB8]/25 rounded-3xl p-4 text-center space-y-2.5 shadow-md">
+              <span className="text-[11.5px] bg-[#E3F8EE] text-[#007A40] border border-[#00A859]/25 px-2.5 py-0.5 rounded-full font-extrabold">
                 ✓ 현재 로그인된 참가자
               </span>
-              <p className="text-[16px] text-white">
-                <strong className="text-amber-400">{participantName}</strong>님 ({myTeam.name})
+              <p className="text-[16px] text-slate-800 font-bold">
+                <strong className="text-[#005EB8]">{participantName}</strong>님 ({myTeam.name})
               </p>
               <div className="space-y-1.5 pt-1">
                 <button
                   type="button"
                   onClick={() => navigate('/')}
-                  className="w-full py-2.5 bg-red-500 hover:bg-red-600 text-white font-bold text-[15px] rounded-xl active:scale-98 shadow"
+                  className="w-full py-3 bg-[#005EB8] hover:bg-[#004A94] text-white font-black text-[15px] rounded-2xl active:scale-98 shadow-md shadow-[#005EB8]/25"
                 >
-                  대시보드로 바로 이동 →
+                  어드벤처 홈으로 바로 이동 →
                 </button>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={() => setStep('myinfo')}
-                    className="flex-1 py-2 bg-sky-500/20 hover:bg-sky-500/30 text-sky-400 border border-sky-500/30 text-[14px] font-bold rounded-xl"
+                    className="flex-1 py-2 bg-[#E6F1FC] hover:bg-sky-100 text-[#005EB8] border border-[#005EB8]/20 text-[13px] font-extrabold rounded-xl"
                   >
-                    ✏️ 4문항 답변 수정/입력
+                    ✏️ 4문항 수정
                   </button>
                   <button
                     type="button"
@@ -295,84 +306,78 @@ const TeamSelect: React.FC = () => {
                       setName('');
                       setSelectedTeamId(null);
                     }}
-                    className="px-3 py-2 bg-black/40 text-slate-400 hover:text-white text-[13.5px] rounded-xl border border-white/10"
+                    className="px-3 py-2 bg-slate-100 text-slate-600 hover:text-slate-900 text-[12.5px] font-bold rounded-xl"
                   >
-                    다른 이름으로 입장
+                    다른 이름 입장
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          <div>
-            <p className="text-[19px] font-bold text-white">참가자 정보 입력</p>
-            <p className="text-[14px] text-slate-400">이름과 배정받은 조를 선택하세요</p>
-          </div>
+          <div className="bg-white/95 border border-[#005EB8]/15 rounded-3xl p-4 shadow-sm space-y-3">
+            <div>
+              <p className="text-[17px] font-black text-slate-900">👋 환영합니다! 참가자 정보 입력</p>
+              <p className="text-[13px] text-slate-500">이름을 입력하고 우리 조 두산 탐험대 캐릭터를 선택하세요</p>
+            </div>
 
-          <div>
-            <label className="text-[14px] text-slate-400 mb-1 block font-medium">이름 *</label>
-            <input
-              type="text"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="이름 입력 (예: 홍길동)"
-              className="w-full bg-[#1A2235] border border-white/10 rounded-xl px-3.5 py-3
-                text-white text-[16px] placeholder-slate-600
-                focus:outline-none focus:border-red-500 transition-colors"
-            />
-          </div>
+            <div>
+              <label className="text-[13px] text-slate-600 mb-1 block font-bold">이름 *</label>
+              <input
+                type="text"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                placeholder="이름 입력 (예: 홍길동)"
+                className="w-full bg-slate-50 border border-[#005EB8]/25 rounded-2xl px-3.5 py-3
+                  text-slate-900 text-[15.5px] font-bold placeholder-slate-400
+                  focus:outline-none focus:border-[#005EB8] focus:bg-white transition-colors"
+              />
+            </div>
 
-          {/* 조 선택 */}
-          <div className="pt-1">
-            <label className="text-[14px] text-slate-400 mb-1.5 block font-medium">
-              행사 조 선택 * <span className="text-[13.5px] text-slate-500 font-normal">(사전 배정된 조)</span>
-            </label>
+            {/* 조 선택 */}
+            <div className="pt-1">
+              <label className="text-[13px] text-slate-600 mb-2 block font-bold">
+                우리 조 선택 * <span className="text-[12px] text-slate-400 font-normal">(배정받은 조 터치)</span>
+              </label>
 
-            {IS_PILOT_MODE ? (
-              <div>
-                <p className="text-[13.5px] font-bold text-red-400 mb-1.5">
-                  연강원 트레킹 코스 (1~6조)
-                </p>
+              {IS_PILOT_MODE ? (
                 <div className="grid grid-cols-3 gap-2">
                   {TEAMS.map(renderTeamCard)}
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {/* 현대미술관 코스 조 */}
-                <div>
-                  <p className="text-[13.5px] font-bold text-sky-400 mb-1.5">
-                    현대미술관 코스 · 도보 3km (1~2조)
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {lakeTeams.map(renderTeamCard)}
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <p className="text-[12.5px] font-extrabold text-[#005EB8] mb-1.5">
+                      현대미술관 코스 · 도보 3km (1~2조)
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {lakeTeams.map(renderTeamCard)}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[12.5px] font-extrabold text-[#00A859] mb-1.5">
+                      동물원 둘레길 코스 · 도보 7km (3~8조)
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {forestTeams.map(renderTeamCard)}
+                    </div>
                   </div>
                 </div>
-
-                {/* 동물원 둘레길 코스 조 */}
-                <div>
-                  <p className="text-[13.5px] font-bold text-red-400 mb-1.5">
-                    동물원 둘레길 코스 · 도보 7km (3~8조)
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {forestTeams.map(renderTeamCard)}
-                  </div>
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {error && (
-            <p className="text-[14px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            <p className="text-[13.5px] text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 font-bold">
               ⚠️ {error}
             </p>
           )}
 
-          <div className="pt-2 mt-auto">
+          <div className="pt-1 mt-auto">
             <button
               onClick={handleInfoNext}
-              className="w-full py-3.5 rounded-xl font-bold text-[17px] text-white
-                bg-red-500 active:scale-98 transition-all shadow-md shadow-red-500/20"
+              className="w-full py-3.5 rounded-2xl font-black text-[16px] text-white
+                bg-gradient-to-r from-[#005EB8] to-[#00A3E0] hover:brightness-105 active:scale-98 transition-all shadow-lg shadow-[#005EB8]/25"
             >
               다음 → 나의 정보 4문항 입력
             </button>
@@ -382,85 +387,80 @@ const TeamSelect: React.FC = () => {
 
       {/* STEP 2: 나의 정보 입력 (4개 질문 - 실시간 자동 저장 적용) */}
       {step === 'myinfo' && (
-        <div className="px-5 pt-4 flex flex-col gap-4 flex-1 overflow-y-auto pb-8">
-          <div>
+        <div className="px-4 pt-2 flex flex-col gap-3.5 flex-1 overflow-y-auto pb-8">
+          <div className="px-1">
             <div className="flex items-center justify-between">
-              <p className="text-[19px] font-bold text-white">나의 정보 입력</p>
-              <span className="text-[13px] bg-green-500/15 text-green-400 px-2.5 py-0.5 rounded-full border border-green-500/30 font-bold">
+              <p className="text-[18px] font-black text-slate-900">💡 나의 정보 4문항</p>
+              <span className="text-[12px] bg-[#E3F8EE] text-[#007A40] px-2.5 py-0.5 rounded-full border border-[#00A859]/25 font-extrabold">
                 {lastSavedTime ? `${lastSavedTime} 저장됨` : '자동 저장'}
               </span>
             </div>
-            <p className="text-[14px] text-slate-300 mt-1">
-              동료들과 나눌 관심사와 이야기를 간단히 작성해 주세요.
+            <p className="text-[13px] text-slate-500 mt-0.5">
+              동료들과 나눌 관심사와 이야기를 가볍게 작성해 주세요!
             </p>
           </div>
 
-          {/* 4개 질문 카드 리스트 */}
-          <div className="space-y-4">
+          <div className="space-y-3">
             {MY_INFO_QUESTIONS.map((q, idx) => {
               const val = answers[q.id] || '';
               return (
-                <div key={q.id} className="bg-[#1A2235] border border-white/10 rounded-2xl p-4 space-y-2.5 shadow-md">
-                  {/* 질문 헤더 */}
+                <div key={q.id} className="bg-white border border-[#005EB8]/15 rounded-3xl p-4 space-y-2.5 shadow-sm">
                   <div className="flex justify-between items-start gap-2">
-                    <span className="w-5 h-5 rounded-lg bg-red-500/20 text-red-400 border border-red-500/30 flex items-center justify-center text-[13.5px] font-bold flex-shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-xl bg-[#E6F1FC] text-[#005EB8] flex items-center justify-center text-[13px] font-black flex-shrink-0 mt-0.5">
                       {idx + 1}
                     </span>
-                    <label className="flex-1 text-[15.5px] font-bold text-white leading-snug">
+                    <label className="flex-1 text-[14.5px] font-extrabold text-slate-800 leading-snug">
                       {q.title}
                     </label>
-                    <span className={`text-[12.5px] flex-shrink-0 ${val.length > 90 ? 'text-amber-400 font-bold' : 'text-slate-500'}`}>
-                      {val.length}/100자
+                    <span className={`text-[11.5px] flex-shrink-0 ${val.length > 90 ? 'text-amber-600 font-bold' : 'text-slate-400'}`}>
+                      {val.length}/100
                     </span>
                   </div>
 
-                  {/* 예시 텍스트: 별도 줄바꿈 박스로 100% 온전하게 노출 */}
-                  <div className="bg-black/30 border border-white/5 rounded-xl p-2.5 text-[14px] text-slate-300 leading-relaxed">
-                    💡 <strong className="text-amber-300">예시:</strong> {q.placeholder.replace(/^예시?:\s*/, '')}
+                  <div className="bg-[#EEF6FD] border border-[#005EB8]/15 rounded-2xl p-2.5 text-[12.5px] text-slate-700 leading-relaxed">
+                    💡 <strong className="text-[#005EB8]">예시:</strong> {q.placeholder.replace(/^예시?:\s*/, '')}
                   </div>
 
-                  {/* 실제 입력창 */}
                   <input
                     type="text"
                     maxLength={100}
                     value={val}
                     onChange={e => handleAnswerChange(q.id, e.target.value)}
                     placeholder="나의 답변 입력..."
-                    className="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-3
-                      text-white text-[15.5px] placeholder-slate-600 focus:outline-none focus:border-red-500 transition-colors"
+                    className="w-full bg-slate-50 border border-[#005EB8]/25 rounded-2xl px-3.5 py-3
+                      text-slate-900 text-[15px] font-semibold placeholder-slate-400 focus:outline-none focus:border-[#005EB8] focus:bg-white transition-colors"
                   />
                 </div>
               );
             })}
           </div>
 
-          {/* 개인정보 유의 안내 문구 */}
-          <div className="bg-[#121826] border border-white/5 rounded-xl p-2.5 text-[13.5px] text-slate-400">
+          <div className="bg-white/80 border border-[#005EB8]/15 rounded-2xl p-3 text-[12.5px] text-slate-500 font-medium">
             🔒 입력하신 내용은 팀빌딩 행사 활동 운영을 위해서만 안전하게 활용됩니다.
           </div>
 
           {error && (
-            <p className="text-[14px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+            <p className="text-[13.5px] text-rose-600 bg-rose-50 border border-rose-200 rounded-2xl px-3.5 py-2.5 font-bold">
               ⚠️ {error}
             </p>
           )}
 
-          <div className="flex gap-2.5 pt-2 mt-auto">
+          <div className="flex gap-2.5 pt-1 mt-auto">
             <button
               onClick={() => setStep('info')}
               disabled={isSubmitting}
-              className="w-16 py-3.5 rounded-xl font-bold text-slate-400
-                bg-[#1A2235] border border-white/10 active:scale-98 transition-all"
+              className="w-16 py-3.5 rounded-2xl font-black text-slate-600
+                bg-white border border-[#005EB8]/20 active:scale-98 transition-all shadow-sm"
             >
               ←
             </button>
             <button
               onClick={handleFinalEnter}
               disabled={isSubmitting}
-              className="flex-1 py-3.5 rounded-xl font-bold text-[17px] text-white flex items-center justify-center gap-2
-                bg-red-500 hover:bg-red-600 active:scale-98 transition-all shadow-md shadow-red-500/20"
+              className="flex-1 py-3.5 rounded-2xl font-black text-[16px] text-white flex items-center justify-center gap-2
+                bg-gradient-to-r from-[#005EB8] to-[#00A3E0] hover:brightness-105 active:scale-98 transition-all shadow-lg shadow-[#005EB8]/25"
             >
-              {isSubmitting ? '저장 중...' : '입장 완료'}
+              {isSubmitting ? '입장 중...' : '🚀 두산연강원 어드벤처 입장'}
             </button>
           </div>
         </div>

@@ -1,0 +1,1 @@
+import{u as o,a as e,j as i}from"./index-CCG95dmQ.js";import{W as p}from"./WebArTreasureModal-DjcK_fsa.js";import"./scoreCalculator-BHDi_kSn.js";import"./confetti-Cbndbxzs.js";const d=()=>{const r=o(),t=e(a=>a.myTeam),s=e(a=>a.participantName);return i.jsx(p,{isOpen:!0,onClose:()=>r("/"),teamId:(t==null?void 0:t.id)||"team1",participantName:s})};export{d as default};

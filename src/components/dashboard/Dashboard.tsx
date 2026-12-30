@@ -43,9 +43,19 @@ import {
   canvasProgress,
   countStampsForTeam,
 } from '../../config/learningConfig';
+import doosanLogo from '../../assets/Doosan_Logo.jpg';
+import { CharacterRaceTrack } from '../shared/CharacterRaceTrack';
+import { MascotCharacter } from '../shared/MascotCharacter';
+import { DoosanEcoQuestMap } from './DoosanEcoQuestMap';
 
-// ─── 상단 헤더 ────────────────────────────────────────────────
-const Header: React.FC<{ onOpenProfile: () => void; forceOpenStep4?: boolean; hideTimer?: boolean }> = ({ onOpenProfile, forceOpenStep4, hideTimer }) => {
+// ─── 상단 헤더 (두산 공식 CI 인데버 블루 #005EB8 플로팅 화이트 필 카드) ──
+const Header: React.FC<{
+  onOpenProfile: () => void;
+  forceOpenStep4?: boolean;
+  hideTimer?: boolean;
+  teamScore: number;
+  teamRank: number;
+}> = ({ onOpenProfile, forceOpenStep4, hideTimer, teamScore, teamRank }) => {
   const { myTeam, participantName } = useAppStore();
   const [now, setNow] = useState(Date.now());
 
@@ -61,73 +71,73 @@ const Header: React.FC<{ onOpenProfile: () => void; forceOpenStep4?: boolean; hi
   const teamConfig = WORKSHOP_TEAMS.find(t => t.id === myTeam?.id);
 
   return (
-    <header className="bg-[#13192A] border-b border-white/8 px-4 pt-3 pb-3.5 relative">
-      <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-red-600 to-orange-500" />
-
-      <div className="flex items-start justify-between mb-2.5">
-        <div>
-          <h1 className="font-['Bebas_Neue'] text-2xl tracking-widest text-white leading-none">
-            {IS_PILOT_MODE ? (
-              <>연강원 <span className="text-red-500">TEAM ACTIVITY</span></>
-            ) : (
-              <>2026 CHRO <span className="text-red-500">TREKKING</span></>
+    <header className="px-3.5 pt-3.5 pb-1.5">
+      <div className="bg-white/95 backdrop-blur-md border border-[#005EB8]/15 rounded-3xl px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,94,184,0.09)] space-y-2">
+        {/* 1행: 두산 공식 로고 + 연강원 배지 + 내 정보 버튼 */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <img
+              src={doosanLogo}
+              alt="DOOSAN"
+              className="h-5 object-contain select-none mix-blend-multiply shrink-0"
+            />
+            <span className="text-[11px] font-black text-[#005EB8] bg-[#E6F1FC] border border-[#005EB8]/20 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
+              연강원
+            </span>
+            {participantName && (
+              <span className="text-[11.5px] font-bold text-slate-500 truncate">
+                · {participantName}님
+              </span>
             )}
-          </h1>
-          <p className="text-[12.5px] text-slate-400 mt-1">
-            {participantName ? `${participantName}님` : 'CHRO Activity Platform'}
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5">
+          </div>
           <button
             type="button"
             onClick={onOpenProfile}
-            className="text-[12px] bg-[#1A2235] hover:bg-[#232D45] text-sky-300 border border-sky-500/30 px-2.5 py-1 rounded-lg font-bold active:scale-95 transition-all whitespace-nowrap"
+            className="text-[11.5px] bg-[#E6F1FC] hover:bg-sky-100 text-[#005EB8] border border-[#005EB8]/20 px-2.5 py-1 rounded-full font-extrabold active:scale-95 transition-all whitespace-nowrap shrink-0"
           >
             내 정보 4문항
           </button>
-          <LiveBadge />
         </div>
-      </div>
 
-      {/* 팀 · 코스 요약 & 남은 시간 (중복 제거 단일 바) */}
-      <div className="flex items-center justify-between gap-2 bg-black/35 px-3 py-2.5 rounded-xl border border-white/8">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-black text-white shadow shrink-0"
-            style={{ background: teamConfig?.color || '#E31837' }}
-          >
-            {myTeam?.shortCode ?? '--'}
+        {/* 2행: 팀·점수·순위 필 + 집결 카운트다운 필 */}
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 bg-[#E6F1FC]/90 border border-[#005EB8]/20 rounded-full px-2.5 py-0.5 min-w-0">
+            <MascotCharacter teamId={myTeam?.id} size={22} className="shrink-0" />
+            <span className="text-[12px] font-black text-[#005EB8] whitespace-nowrap">
+              {myTeam?.name ?? '1조'}
+            </span>
+            <span className="text-slate-300">·</span>
+            <span className="text-[12px] font-black text-slate-800 whitespace-nowrap">
+              <AnimatedScoreCounter value={teamScore} className="text-slate-800" showGainBurst={false} />pt
+            </span>
+            <span className="text-slate-300">·</span>
+            <span className="text-[11.5px] font-black text-[#00A859] whitespace-nowrap">
+              현재 {teamRank}위
+            </span>
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p className="text-[15px] font-extrabold text-white leading-tight whitespace-nowrap">
-                {myTeam?.name ?? '—'}
-              </p>
-              <span className="text-[11px] text-slate-300 bg-white/8 px-1.5 py-0.5 rounded-md whitespace-nowrap">
-                {IS_PILOT_MODE ? '13시 집결' : '빵명장 집결'}
+
+          {hideTimer ? (
+            <div className="flex items-center gap-1 bg-[#E3F8EE] border border-[#00A859]/25 rounded-full px-2.5 py-1 shrink-0">
+              <span className="text-[11.5px] font-black text-[#007A40]">📚 LEARNING</span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 bg-amber-50 border border-amber-200/90 rounded-full px-2.5 py-1 shrink-0">
+              <span className="text-[12px]">⏱️</span>
+              <span className="text-[11.5px] font-black text-amber-800 font-mono tracking-tight">
+                {isStep3Completed ? '집결 완료' : formattedTimeLeft}
               </span>
             </div>
-            {teamConfig && (
-              <p className="text-[11.5px] text-emerald-300/90 font-medium truncate mt-0.5">
-                {teamConfig.courseName}{teamConfig.courseDistance ? ` (${teamConfig.courseDistance})` : ''}
-              </p>
-            )}
-          </div>
-        </div>
-        <div className="text-right shrink-0">
-          {hideTimer ? (
-            <>
-              <p className="text-[11px] text-slate-400">오늘의 학습 모드</p>
-              <p className="text-[16px] font-black text-amber-300 leading-tight mt-0.5">📚 LEARNING LAB</p>
-            </>
-          ) : (
-            <>
-              <p className="text-[11px] text-slate-400">집결({FINAL_GATHERING_LABEL})까지</p>
-              <p className="text-[24px] font-bold text-amber-400 font-['Bebas_Neue'] tracking-widest leading-none mt-0.5">
-                {isStep3Completed ? '집결 완료' : formattedTimeLeft}
-              </p>
-            </>
           )}
+        </div>
+
+        {/* 3행: 코스/집결 미니 바 */}
+        <div className="flex items-center justify-between text-[11px] text-slate-500 px-1 pt-0.5 border-t border-slate-100">
+          <span className="truncate font-semibold">
+            🌲 {teamConfig?.courseName || '두산연강원 에코 캠퍼스'}
+          </span>
+          <span className="shrink-0 font-bold text-[#005EB8]">
+            🚩 {FINAL_GATHERING_LABEL} 집결
+          </span>
         </div>
       </div>
     </header>
@@ -849,44 +859,43 @@ const LearningLabSection: React.FC<{ learningRaw: any; teamId: string; participa
   ];
 
   return (
-    <div className="mx-4 mt-3 space-y-1.5">
+    <div className="mx-3.5 mt-3 space-y-2">
       <div className="flex items-baseline justify-between px-1">
         <div className="flex items-baseline gap-2">
-          <span className="text-[22px] font-black tracking-tight leading-none bg-gradient-to-r from-amber-300 via-sky-300 to-fuchsia-400 bg-clip-text text-transparent">
-            LEARNING LAB
+          <span className="text-[18px] font-black tracking-tight leading-none text-[#005EB8]">
+            📚 LEARNING LAB
           </span>
-          <span className="text-[13px] font-bold text-slate-200 truncate max-w-[190px]">{subject.title}</span>
+          <span className="text-[12.5px] font-bold text-slate-600 truncate max-w-[170px]">{subject.title}</span>
         </div>
-        <span className="text-[12px] text-slate-400">과목별 토의</span>
+        <span className="text-[11px] font-bold text-[#00A859] bg-[#E3F8EE] px-2 py-0.5 rounded-full">과목별 토의</span>
       </div>
-      <div className="rounded-2xl overflow-hidden border border-white/10 bg-[#141B2B] divide-y divide-white/5 shadow-lg">
+      <div className="rounded-3xl overflow-hidden border border-[#005EB8]/15 bg-white/95 divide-y divide-slate-100 shadow-[0_8px_24px_rgba(0,94,184,0.08)]">
         {rows.map(r => (
           <button
             key={r.tab}
             type="button"
             onClick={() => navigate(`/learning?tab=${r.tab}`)}
-            className="w-full text-left px-3.5 py-2.5 flex items-center gap-2.5 hover:bg-white/5 active:scale-[0.99] transition-all"
+            className="w-full text-left px-3.5 py-3 flex items-center gap-2.5 hover:bg-[#F4F9FE] active:scale-[0.99] transition-all"
           >
             <span
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-[18px] shrink-0"
-              style={{ background: `${r.color}26`, border: `1px solid ${r.color}66` }}
+              className="w-9 h-9 rounded-2xl flex items-center justify-center text-[18px] shrink-0"
+              style={{ background: `${r.color}1A`, border: `1px solid ${r.color}40` }}
             >
               {r.icon}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold text-white truncate">
+              <p className="text-[13.5px] font-extrabold text-slate-800 truncate">
                 <span className="text-[11px] font-black mr-1" style={{ color: r.color }}>
                   {r.num}
                 </span>
                 {r.title}
               </p>
-              <p className="text-[11.5px] text-slate-400 truncate">{r.desc}</p>
+              <p className="text-[11.5px] text-slate-500 truncate">{r.desc}</p>
             </div>
             <span
-              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
-                r.done ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : ''
+              className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border whitespace-nowrap shrink-0 ${
+                r.done ? 'bg-[#E3F8EE] text-[#007A40] border-[#00A859]/30' : 'bg-[#E6F1FC] text-[#005EB8] border-[#005EB8]/20'
               }`}
-              style={!r.done ? { background: `${r.color}22`, color: r.color, borderColor: `${r.color}66` } : undefined}
             >
               {r.badge}
             </span>
@@ -897,40 +906,50 @@ const LearningLabSection: React.FC<{ learningRaw: any; teamId: string; participa
   );
 };
 
-// ─── 하단 탭 네비게이션 (홈 · 학습토의 · 코스지도 · 조별순위) ──────────────
+// ─── 하단 플로팅 화이트 필 네비게이션 (두산 인데버 블루 #005EB8) ──────────────
 const BottomNav: React.FC<{ active: string }> = ({ active }) => {
   const navigate = useNavigate();
   const eventConfig = useEventConfig();
+  const showArTab = eventConfig.enableArMission && eventConfig.learningDisplay !== 'learning-only';
   const showLearningTab = eventConfig.learningDisplay !== 'off';
   const showMapTab = eventConfig.step2Mode !== 'indoor' && eventConfig.learningDisplay !== 'learning-only';
   const NAV = [
     { key: '/',            icon: '🏠', label: '홈' },
-    ...(showLearningTab ? [{ key: '/learning',    icon: '📚', label: '학습토의' }] : []),
-    ...(showMapTab ? [{ key: '/map',         icon: '🗺️', label: '코스지도' }] : []),
-    { key: '/leaderboard', icon: '🏆', label: '조별순위' },
+    ...(showArTab ? [{ key: '/ar',          icon: '🎁', label: '보물찾기' }] : []),
+    ...(showMapTab ? [{ key: '/map',         icon: '🗺️', label: '지도' }] : []),
+    ...(showLearningTab ? [{ key: '/learning',    icon: '💬', label: '토의' }] : []),
+    { key: '/leaderboard', icon: '🏆', label: '순위' },
   ];
   return (
-    <nav className="fixed bottom-0 left-0 right-0 max-w-[430px] mx-auto bg-[#13192A] border-t border-white/8 flex justify-around items-center py-2.5 pb-5 z-40">
-      {NAV.map((n) => (
-        <button
-          key={n.key}
-          onClick={() => navigate(n.key)}
-          className={`flex flex-col items-center gap-1 px-3 transition-opacity ${
-            active === n.key ? 'opacity-100 font-bold' : 'opacity-45'
-          }`}
-        >
-          <span className="text-xl">{n.icon}</span>
-          <span className={`text-[12.5px] whitespace-nowrap ${active === n.key ? 'text-red-400 font-bold' : 'text-slate-400'}`}>
-            {n.label}
-          </span>
-        </button>
-      ))}
-    </nav>
+    <div className="fixed bottom-3 left-0 right-0 max-w-[430px] mx-auto px-4 z-40 pointer-events-none">
+      <nav className="pointer-events-auto bg-white/95 backdrop-blur-xl border border-[#005EB8]/15 rounded-[28px] shadow-[0_10px_30px_rgba(0,94,184,0.16)] flex justify-around items-center py-2 px-1.5">
+        {NAV.map((n) => {
+          const isActive = active === n.key;
+          return (
+            <button
+              key={n.key}
+              onClick={() => navigate(n.key)}
+              className={`flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 rounded-2xl transition-all active:scale-95 ${
+                isActive ? 'bg-[#E6F1FC] text-[#005EB8]' : 'text-slate-400 hover:text-slate-600'
+              }`}
+            >
+              <span className={`text-[19px] leading-none transition-transform ${isActive ? 'scale-110' : 'opacity-80'}`}>
+                {n.icon}
+              </span>
+              <span className={`text-[10.5px] whitespace-nowrap mt-0.5 ${isActive ? 'text-[#005EB8] font-black' : 'text-slate-500 font-bold'}`}>
+                {n.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
   );
 };
 
 // ─── 대시보드 메인 컴포넌트 ───────────────────────────────────
 const Dashboard: React.FC = () => {
+  const navigate = useNavigate();
   const {
     myTeam,
     participantName,
@@ -1204,43 +1223,54 @@ const Dashboard: React.FC = () => {
   }, [participantName, participantCompany, myTeam?.id, dbUrl]);
 
   return (
-    <div className="max-w-[430px] mx-auto bg-[#0D1117] min-h-screen pb-24 font-['Noto_Sans_KR']">
-      <Header onOpenProfile={() => setIsProfileModalOpen(true)} forceOpenStep4={forceOpenStep4} hideTimer={learningDisplay === 'learning-only'} />
-      <ScoreCard
+    <div className="max-w-[430px] mx-auto bg-gradient-to-b from-[#E2EFFB] via-[#EEF6FD] to-[#F7FAF8] min-h-screen pb-28 font-['Noto_Sans_KR'] text-slate-800">
+      <Header
+        onOpenProfile={() => setIsProfileModalOpen(true)}
+        forceOpenStep4={forceOpenStep4}
+        hideTimer={learningDisplay === 'learning-only'}
         teamScore={teamScore}
         teamRank={teamRank}
-        maxScore={maxScore}
       />
+
+      {/* 🏃 실시간 6개 조 두산 탐험대 캐릭터 레이스 */}
+      <div className="px-3.5 pt-1.5 pb-2.5">
+        <CharacterRaceTrack
+          teams={teams}
+          myTeamId={teamId}
+          compact
+          onClick={() => navigate('/leaderboard')}
+        />
+      </div>
+
       {/* 📚 학습 전용 모드: 과목별 토의 모듈 최상단 노출 */}
       {learningDisplay === 'learning-only' && (
         <LearningLabSection learningRaw={rawSessionData?.learning} teamId={teamId} participantPid={participantId} />
       )}
       {learningDisplay !== 'learning-only' && (
-      <ActivitySection
-        hasTutorialDone={hasTutorialDone}
-        hasGroundRulesDone={hasGroundRulesDone}
-        themeGardenDone={themeGardenDone}
-        pqSubmitted={pqSubmitted}
-        stepMissionDone={stepMissionDone}
-        arMissionDone={arMissionDone}
-        isAllCompleted={isAllCompleted}
-        uploadedPhotosCount={uploadedPhotosCount}
-        myTeamVotesUsed={myTeamVotesUsed}
-        myWrapupQuizPoints={myWrapupQuizInfo.points}
-        myWrapupQuizDone={myWrapupQuizInfo.completed}
-        isStep3Completed={isStep3Completed}
-        isStep4Open={isStep4Open}
-        remainingTimeLeft={formattedTimeLeft}
-        onOpenTutorialModal={() => setIsTutorialModalOpen(true)}
-        onOpenThemeGardenModal={() => setIsThemeGardenModalOpen(true)}
-        onOpenStepMissionModal={() => setIsStepMissionModalOpen(true)}
-        onOpenArMissionModal={() => setIsArMissionModalOpen(true)}
-        onOpenPhotoVoteModal={() => setIsPhotoVoteModalOpen(true)}
-        onOpenWrapupQuizModal={() => setIsWrapupQuizModalOpen(true)}
-        onOpenCertificate={() => setIsCertModalOpen(true)}
-      />
+        <DoosanEcoQuestMap
+          teamId={teamId}
+          hasTutorialDone={hasTutorialDone}
+          hasGroundRulesDone={hasGroundRulesDone}
+          themeGardenDone={themeGardenDone}
+          pqSubmitted={pqSubmitted}
+          stepMissionDone={stepMissionDone}
+          isAllCompleted={isAllCompleted}
+          uploadedPhotosCount={uploadedPhotosCount}
+          myTeamVotesUsed={myTeamVotesUsed}
+          myWrapupQuizPoints={myWrapupQuizInfo.points}
+          myWrapupQuizDone={myWrapupQuizInfo.completed}
+          isStep3Completed={isStep3Completed}
+          isStep4Open={isStep4Open}
+          remainingTimeLeft={formattedTimeLeft}
+          onOpenTutorialModal={() => setIsTutorialModalOpen(true)}
+          onOpenThemeGardenModal={() => setIsThemeGardenModalOpen(true)}
+          onOpenStepMissionModal={() => setIsStepMissionModalOpen(true)}
+          onOpenPhotoVoteModal={() => setIsPhotoVoteModalOpen(true)}
+          onOpenWrapupQuizModal={() => setIsWrapupQuizModalOpen(true)}
+          onOpenCertificate={() => setIsCertModalOpen(true)}
+        />
       )}
-      {/* 📚 팀빌딩 + 학습 병행 모드: STEP 4 아래 LEARNING LAB 노출 */}
+      {/* 📚 팀빌딩 + 학습 병행 모드: 어드벤처 섬 아래 LEARNING LAB 노출 */}
       {learningDisplay === 'with-teambuilding' && (
         <LearningLabSection learningRaw={rawSessionData?.learning} teamId={teamId} participantPid={participantId} />
       )}

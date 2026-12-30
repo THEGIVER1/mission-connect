@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { onValue, ref, set, update } from 'firebase/database';
+import React, { useEffect, useRef, useState } from 'react';
+import { ref, update } from 'firebase/database';
 import { rtdb, FIREBASE_DB_URL } from '../../lib/firebase';
 import { LIVE_EVENT_CONFIG, WORKSHOP_TEAMS } from '../../config/workshopConfig';
 import { normalizeTeamId } from '../../utils/scoreCalculator';
 import { fireConfetti } from '../../lib/confetti';
 
-interface WebArTreasureModalProps {
+interface Props {
   isOpen: boolean;
   onClose: () => void;
   teamId: string;
@@ -13,58 +13,69 @@ interface WebArTreasureModalProps {
   onMissionUpdated?: () => void;
 }
 
-interface ArTreasureItem {
-  id: 'crystal_core' | 'golden_key' | 'oneteam_trophy';
-  stepNum: number;
-  name: string;
+interface ArTreasure {
+  id: string;
+  step: number;
+  title: string;
+  subtitle: string;
   emoji: string;
-  targetYaw: number;
-  badgeColor: string;
-  missionLabel: string;
+  targetAngle: number;
+  color: string;
 }
 
-const AR_TREASURES: ArTreasureItem[] = [
+const AR_TREASURES: ArTreasure[] = [
   {
-    id: 'crystal_core',
-    stepNum: 1,
-    name: '소통의 크리스탈',
+    id: 'treasure_quiz',
+    step: 1,
+    title: '황금 나침반',
+    subtitle: '팀워크 스피드 퀴즈',
+    emoji: '🧭',
+    targetAngle: 60,
+    color: '#F59E0B',
+  },
+  {
+    id: 'treasure_balance',
+    step: 2,
+    title: '시너지 크리스탈',
+    subtitle: '극한 밸런스 게임',
     emoji: '💎',
-    targetYaw: 60,
-    badgeColor: 'from-cyan-400 to-sky-500',
-    missionLabel: '칭찬 릴레이 봉인 해제',
+    targetAngle: 180,
+    color: '#38BDF8',
   },
   {
-    id: 'golden_key',
-    stepNum: 2,
-    name: '이노베이션 황금열쇠',
-    emoji: '🔑',
-    targetYaw: 180,
-    badgeColor: 'from-amber-400 to-orange-500',
-    missionLabel: '팀 시너지 밸런스 선택',
-  },
-  {
-    id: 'oneteam_trophy',
-    stepNum: 3,
-    name: '원팀 홀로그램 트로피',
-    emoji: '🏆',
-    targetYaw: 300,
-    badgeColor: 'from-purple-400 to-pink-500',
-    missionLabel: 'AR 홀로그램 단체 스냅샷',
+    id: 'treasure_crown',
+    step: 3,
+    title: '히든 왕관',
+    subtitle: '우리 조 필승 구호',
+    emoji: '👑',
+    targetAngle: 300,
+    color: '#C084FC',
   },
 ];
 
-const SYNERGY_CHOICES = [
-  '서로의 이야기를 끝까지 경청하고 공감할 때',
-  '어려운 문제도 웃으며 긍정 에너지로 돌파할 때',
-  '각자의 다른 강점을 하나로 모아 실행할 때',
-  '작은 성공도 함께 축하하고 응원해 줄 때',
+const QUIZ_OPTIONS = [
+  { label: '① 시너지 (Synergy)', correct: true },
+  { label: '② 칼로리 (Calorie)', correct: false },
+  { label: '③ 아날로그 (Analog)', correct: false },
+  { label: '④ 배터리 (Battery)', correct: false },
 ];
 
-function angleDiff(a: number, b: number): number {
-  return ((a - b + 540) % 360) - 180;
+const BALANCE_OPTIONS = [
+  '⚡ 칼퇴 보장 · 야근 제로 팀',
+  '💰 성과급 200% · 주 1회 야근 팀',
+];
+
+interface ArMissionData {
+  capturedIds: string[];
+  quizAnswer?: string;
+  balanceChoice?: string;
+  cheerSlogan?: string;
+  completed?: boolean;
+  completedAt?: string;
+  updatedBy?: string;
 }
 
-export const WebArTreasureModal: React.FC<WebArTreasureModalProps> = ({
+export const WebArTreasureModal: React.FC<Props> = ({
   isOpen,
   onClose,
   teamId,
@@ -74,69 +85,86 @@ export const WebArTreasureModal: React.FC<WebArTreasureModalProps> = ({
   const normTeamId = normalizeTeamId(teamId);
   const teamObj = WORKSHOP_TEAMS.find(t => t.id === normTeamId);
 
-  const rewardPoints = Number(LIVE_EVENT_CONFIG.arMissionPoints) || 100;
-  const missionTitle =
-    LIVE_EVENT_CONFIG.arMissionTitle || '웹 AR 360° 가치 캡처 & 홀로그램 스냅샷';
-
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dragStartXRef = useRef<number | null>(null);
+  const dragStartHeadingRef = useRef<number>(0);
 
-  const [cameraReady, setCameraReady] = useState<boolean>(false);
-  const [cameraFallback, setCameraFallback] = useState<boolean>(false);
-  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
-  const [yaw, setYaw] = useState<number>(60);
-  const [gyroActive, setGyroActive] = useState<boolean>(false);
-  const [needsGyroPermission, setNeedsGyroPermission] = useState<boolean>(false);
-  const initialHeadingRef = useRef<number | null>(null);
-  const manualOffsetRef = useRef<number>(0);
-  const lastSensorHeadingRef = useRef<number | null>(null);
-  const lastMotionTimeRef = useRef<number>(0);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [heading, setHeading] = useState<number>(60);
+  const [sensorActive, setSensorActive] = useState<boolean>(false);
+  const [needsSensorPermission, setNeedsSensorPermission] = useState<boolean>(false);
+  const headingRef = useRef<number>(60);
+  const baseOrientationRef = useRef<number | null>(null);
+  const lastRawSensorDegRef = useRef<number | null>(null);
+  const sensorSourceRef = useRef<'absolute' | 'relative' | null>(null);
+  const orientationEventsRef = useRef<number>(0);
+  const isDraggingRef = useRef<boolean>(false);
 
-  const [capturedIds, setCapturedIds] = useState<string[]>([]);
-  const [completed, setCompleted] = useState<boolean>(false);
-  const [praiseNote, setPraiseNote] = useState<string>('');
-  const [synergyChoice, setSynergyChoice] = useState<string>(SYNERGY_CHOICES[0]);
-  const [arPhotoUrl, setArPhotoUrl] = useState<string | null>(null);
-  const [arCaption, setArCaption] = useState<string>('');
+  const [arData, setArData] = useState<ArMissionData>({ capturedIds: [] });
+  const [activeTreasure, setActiveTreasure] = useState<ArTreasure | null>(null);
 
-  // 현재 열린 봉인 해제 서브 모달
-  const [selectedArtifact, setSelectedArtifact] = useState<ArTreasureItem | null>(null);
-  const [isSaving, setIsSaving] = useState<boolean>(false);
+  // 각 보물별 입력 상태
+  const [quizWrongMsg, setQuizWrongMsg] = useState<string | null>(null);
+  const [cheerInput, setCheerInput] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  const dragStartXRef = useRef<number | null>(null);
-  const dragStartYawRef = useRef<number>(60);
-  const celebratedRef = useRef<boolean>(false);
+  const rewardPoints = Number(LIVE_EVENT_CONFIG.arMissionPoints) || 100;
 
-  // 1. 카메라 연결 (전면/후면 전환 지원)
+  // 1) Firebase 데이터 로드
   useEffect(() => {
-    if (!isOpen) {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(t => t.stop());
-        streamRef.current = null;
-      }
-      setCameraReady(false);
-      setSelectedArtifact(null);
-      return;
-    }
-
+    if (!isOpen) return;
     let cancelled = false;
-    const startCamera = async () => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(t => t.stop());
-        streamRef.current = null;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        setCameraFallback(true);
-        return;
-      }
+    const load = async () => {
       try {
+        if (!FIREBASE_DB_URL) return;
+        const res = await fetch(
+          `${FIREBASE_DB_URL}/sessions/trekking2026/arMissions/${normTeamId}.json?t=${Date.now()}`,
+          { cache: 'no-store' }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && data && typeof data === 'object') {
+          const ids = Array.isArray(data.capturedIds) ? data.capturedIds : [];
+          setArData({
+            capturedIds: ids,
+            quizAnswer: data.quizAnswer || '',
+            balanceChoice: data.balanceChoice || '',
+            cheerSlogan: data.cheerSlogan || '',
+            completed: !!data.completed,
+            completedAt: data.completedAt,
+            updatedBy: data.updatedBy,
+          });
+          if (data.cheerSlogan) setCheerInput(data.cheerSlogan);
+        }
+      } catch {}
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, normTeamId]);
+
+  // 2) 후면 카메라 활성화
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setCameraError(null);
+    setCameraReady(false);
+
+    const startCamera = async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setCameraError('카메라 미지원 브라우저 (가상 스캔 모드로 동작합니다)');
+          return;
+        }
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: facingMode } },
+          video: { facingMode: 'environment' },
           audio: false,
         });
-        if (cancelled) {
+        if (!active) {
           stream.getTracks().forEach(t => t.stop());
           return;
         }
@@ -144,773 +172,571 @@ export const WebArTreasureModal: React.FC<WebArTreasureModalProps> = ({
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play().catch(() => {});
+          setCameraReady(true);
         }
-        setCameraReady(true);
-        setCameraFallback(false);
       } catch {
-        if (!cancelled) setCameraFallback(true);
+        setCameraError('카메라 권한이 없어 360° 가상 AR 공간 모드로 진행합니다.');
       }
     };
-
     startCamera();
+
     return () => {
-      cancelled = true;
+      active = false;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(t => t.stop());
         streamRef.current = null;
       }
     };
-  }, [isOpen, facingMode]);
+  }, [isOpen]);
 
-  // 2. 스마트폰 360도 자이로 방위각 + 모션 회전 속도(rotationRate) 통합 연동 (iOS 권한 및 안드로이드 완벽 대응)
-  const requestGyroPermission = async () => {
-    try {
-      const doe = window.DeviceOrientationEvent as any;
-      if (doe && typeof doe.requestPermission === 'function') {
-        const res = await doe.requestPermission();
-        if (res !== 'granted') {
-          showToast('방향 센서 권한이 거부되었습니다. 화면 터치 드래그를 이용해 주세요.');
+  // 3) 360° 공간 회전 센서 (단일 소스 잠금 + 저역통과 스무딩 + 데드존으로 모바일 흔들림 완전 제거)
+  useEffect(() => {
+    if (!isOpen) return;
+    baseOrientationRef.current = null;
+    lastRawSensorDegRef.current = null;
+    sensorSourceRef.current = null;
+    orientationEventsRef.current = 0;
+
+    const doEvt = window.DeviceOrientationEvent as any;
+    const dmEvt = window.DeviceMotionEvent as any;
+    const requiresIosPerm =
+      (doEvt && typeof doEvt.requestPermission === 'function') ||
+      (dmEvt && typeof dmEvt.requestPermission === 'function');
+    setNeedsSensorPermission(Boolean(requiresIosPerm));
+
+    let rafId: number | null = null;
+    let pendingHeading: number | null = null;
+
+    const scheduleHeadingUpdate = (nextAngle: number) => {
+      pendingHeading = nextAngle;
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        if (pendingHeading === null) return;
+        const target = pendingHeading;
+        pendingHeading = null;
+        // 원형 최단 각도 차이 계산 (-180 ~ +180)
+        const delta = ((target - headingRef.current + 540) % 360) - 180;
+        // 0.6° 미만 미세 노이즈(데드존)는 무시하여 제자리 흔들림 차단
+        if (Math.abs(delta) < 0.6) return;
+        // 부드러운 저역통과 필터 (큰 회전은 빠르게, 미세 진동은 안정적으로 흡수)
+        const alpha = Math.abs(delta) > 25 ? 0.35 : 0.16;
+        const smoothed = (headingRef.current + delta * alpha + 720) % 360;
+        headingRef.current = smoothed;
+        setHeading(smoothed);
+      });
+    };
+
+    const processOrientation = (source: 'absolute' | 'relative', e: any) => {
+      if (isDraggingRef.current) return;
+
+      let rawDeg: number | null = null;
+      if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
+        rawDeg = e.webkitCompassHeading;
+      } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
+        rawDeg = (360 - e.alpha) % 360;
+      }
+      if (rawDeg === null) return;
+
+      // Android에서 deviceorientationabsolute와 deviceorientation이 동시에 들어오면
+      // 서로 다른 기준각(자북 vs 상대각)이 충돌해 아이콘이 심하게 흔들리므로 단일 소스로 잠금!
+      if (sensorSourceRef.current === null) {
+        sensorSourceRef.current = source;
+      } else if (sensorSourceRef.current !== source) {
+        // absolute가 뒤늦게 들어온 경우 1회만 승격하고 기준각 재설정
+        if (source === 'absolute' && orientationEventsRef.current < 5) {
+          sensorSourceRef.current = 'absolute';
+          baseOrientationRef.current = rawDeg;
+        } else {
           return;
         }
       }
-      const dme = window.DeviceMotionEvent as any;
-      if (dme && typeof dme.requestPermission === 'function') {
-        await dme.requestPermission().catch(() => {});
+
+      orientationEventsRef.current += 1;
+      lastRawSensorDegRef.current = rawDeg;
+      setSensorActive(true);
+      setNeedsSensorPermission(false);
+
+      if (baseOrientationRef.current === null) {
+        baseOrientationRef.current = rawDeg;
       }
-      setNeedsGyroPermission(false);
-      setGyroActive(true);
-      showToast('🧭 360° 공간 회전 센서가 활성화되었습니다!');
-    } catch {
-      setNeedsGyroPermission(false);
-    }
-  };
-
-  useEffect(() => {
-    if (!isOpen) {
-      initialHeadingRef.current = null;
-      lastSensorHeadingRef.current = null;
-      setGyroActive(false);
-      return;
-    }
-
-    const doe = window.DeviceOrientationEvent as any;
-    if (doe && typeof doe.requestPermission === 'function') {
-      setNeedsGyroPermission(true);
-    }
-
-    const handleOrientation = (e: any) => {
-      let heading: number | null = null;
-      if (typeof e.webkitCompassHeading === 'number' && !Number.isNaN(e.webkitCompassHeading)) {
-        heading = e.webkitCompassHeading;
-      } else if (typeof e.alpha === 'number' && !Number.isNaN(e.alpha)) {
-        heading = (360 - e.alpha) % 360;
-      }
-
-      if (heading !== null) {
-        if (initialHeadingRef.current === null) {
-          // 처음 모달을 열었을 때 정면을 60°(1단계 크리스탈 방향) 기준으로 캘리브레이션
-          initialHeadingRef.current = heading;
-        }
-        lastSensorHeadingRef.current = heading;
-        setGyroActive(true);
-        const rel = (heading - initialHeadingRef.current + 60 + manualOffsetRef.current + 3600) % 360;
-        setYaw(Math.round(rel));
-      }
+      const nextAngle = (rawDeg - baseOrientationRef.current + 60 + 720) % 360;
+      scheduleHeadingUpdate(nextAngle);
     };
 
-    // 자력계가 없거나 alpha가 고정된 기기에서도 휴대폰을 좌우로 돌리는 각속도(rotationRate)로 즉시 회전 반영
+    const handleAbsolute = (e: any) => processOrientation('absolute', e);
+    const handleRelative = (e: any) => processOrientation('relative', e);
+
     const handleMotion = (e: DeviceMotionEvent) => {
-      if (lastSensorHeadingRef.current !== null) return; // 방향 센서가 작동 중이면 중복 계산 생략
-      const rot = e.rotationRate;
-      if (!rot) return;
-      const now = Date.now();
-      const dt = lastMotionTimeRef.current ? (now - lastMotionTimeRef.current) / 1000 : 0.05;
-      lastMotionTimeRef.current = now;
-      if (dt <= 0 || dt > 0.5) return;
-
-      // 세로로 든 휴대폰을 좌우로 회전할 때 alpha 또는 gamma 축 각속도 발생
-      const rate = (rot.alpha || 0) + (rot.gamma || 0) * 0.7;
-      if (Math.abs(rate) > 4) {
-        setGyroActive(true);
-        setYaw(prev => Math.round((prev - rate * dt * 1.2 + 3600) % 360));
-      }
+      if (isDraggingRef.current || orientationEventsRef.current > 3) return;
+      const rr = e.rotationRate;
+      if (!rr) return;
+      const yawRate =
+        typeof rr.alpha === 'number' && Math.abs(rr.alpha) > 1.2
+          ? rr.alpha
+          : typeof rr.gamma === 'number' && Math.abs(rr.gamma) > 1.2
+          ? rr.gamma
+          : 0;
+      if (!yawRate) return;
+      const dt = Math.min(0.05, (e.interval || 16) / 1000);
+      const nextAngle = (headingRef.current - yawRate * dt + 720) % 360;
+      scheduleHeadingUpdate(nextAngle);
+      setSensorActive(true);
+      setNeedsSensorPermission(false);
     };
 
-    window.addEventListener('deviceorientationabsolute', handleOrientation as any, true);
-    window.addEventListener('deviceorientation', handleOrientation as any, true);
+    window.addEventListener('deviceorientationabsolute', handleAbsolute as any, true);
+    window.addEventListener('deviceorientation', handleRelative as any, true);
     window.addEventListener('devicemotion', handleMotion, true);
-
     return () => {
-      window.removeEventListener('deviceorientationabsolute', handleOrientation as any, true);
-      window.removeEventListener('deviceorientation', handleOrientation as any, true);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('deviceorientationabsolute', handleAbsolute as any, true);
+      window.removeEventListener('deviceorientation', handleRelative as any, true);
       window.removeEventListener('devicemotion', handleMotion, true);
     };
   }, [isOpen]);
 
-  // 3. Firebase RTDB 실시간 동기화
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const parseData = (val: any) => {
-      if (!val || typeof val !== 'object') return;
-      const list = Array.isArray(val.capturedIds)
-        ? Array.from(new Set(val.capturedIds.map(String)))
-        : [];
-      const isDone = Boolean(val.completed) || list.length >= 3;
-      setCapturedIds(list);
-      setCompleted(isDone);
-      if (val.praiseNote) setPraiseNote(val.praiseNote);
-      if (val.synergyChoice) setSynergyChoice(val.synergyChoice);
-      if (val.arPhotoUrl) setArPhotoUrl(val.arPhotoUrl);
-      if (val.arCaption) setArCaption(val.arCaption);
-
-      if (isDone && !celebratedRef.current) {
-        celebratedRef.current = true;
-        try {
-          fireConfetti();
-        } catch {}
-      }
-    };
-
-    const fetchAr = async () => {
-      if (!FIREBASE_DB_URL) return;
-      try {
-        const res = await fetch(
-          `${FIREBASE_DB_URL}/sessions/trekking2026/arMissions/${normTeamId}.json?t=${Date.now()}`,
-          { cache: 'no-store' }
-        );
-        if (res.ok) {
-          const data = await res.json();
-          if (data) parseData(data);
-        }
-      } catch {}
-    };
-
-    fetchAr();
-    const poll = setInterval(fetchAr, 2500);
-
-    let unsubscribe = () => {};
+  const handleRequestSensorPermission = async () => {
     try {
-      const arRef = ref(rtdb, `sessions/trekking2026/arMissions/${normTeamId}`);
-      unsubscribe = onValue(arRef, snap => {
-        if (snap.exists()) parseData(snap.val());
-      });
-    } catch {}
+      const doEvt = window.DeviceOrientationEvent as any;
+      if (doEvt && typeof doEvt.requestPermission === 'function') {
+        const res = await doEvt.requestPermission();
+        if (res === 'granted') setSensorActive(true);
+      }
+      const dmEvt = window.DeviceMotionEvent as any;
+      if (dmEvt && typeof dmEvt.requestPermission === 'function') {
+        const res = await dmEvt.requestPermission();
+        if (res === 'granted') setSensorActive(true);
+      }
+      setNeedsSensorPermission(false);
+    } catch {
+      setNeedsSensorPermission(false);
+    }
+  };
 
-    return () => {
-      clearInterval(poll);
-      unsubscribe();
-    };
-  }, [isOpen, normTeamId]);
+  if (!isOpen) return null;
+
+  const getAngleDiff = (target: number, current: number) => {
+    let diff = ((target - current + 540) % 360) - 180;
+    return diff;
+  };
+
+  const nextUncaptured = AR_TREASURES.find(t => !arData.capturedIds.includes(t.id)) || null;
+  const nextDiff = nextUncaptured ? getAngleDiff(nextUncaptured.targetAngle, heading) : 0;
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 2200);
+    setTimeout(() => setToastMsg(null), 2600);
   };
 
-  // 터치/마우스 드래그로 360도 시야 회전 (자이로 센서와 함께 써도 튕기지 않도록 오프셋 동기화)
-  const setTargetYawSmooth = (targetAngle: number) => {
-    if (lastSensorHeadingRef.current !== null && initialHeadingRef.current !== null) {
-      const currentSensorRel = (lastSensorHeadingRef.current - initialHeadingRef.current + 60 + 3600) % 360;
-      manualOffsetRef.current = (targetAngle - currentSensorRel + 3600) % 360;
-    }
-    setYaw((targetAngle + 3600) % 360);
-  };
-
-  const handlePointerDown = (clientX: number) => {
-    dragStartXRef.current = clientX;
-    dragStartYawRef.current = yaw;
-  };
-  const handlePointerMove = (clientX: number) => {
-    if (dragStartXRef.current === null) return;
-    const deltaX = clientX - dragStartXRef.current;
-    const nextYaw = Math.round((dragStartYawRef.current - deltaX * 0.65 + 3600) % 360);
-    setTargetYawSmooth(nextYaw);
-  };
-  const handlePointerUp = () => {
-    dragStartXRef.current = null;
-  };
-
-  // 실시간 카메라 화면 + AR 홀로그램 프레임을 1장의 이미지로 합성 캡처
-  const captureLiveArFrame = (): string => {
-    const canvas = document.createElement('canvas');
-    const W = 800;
-    const H = 600;
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return '';
-
-    // 1) 비디오 프레임 또는 사이버 배경 그리기
-    if (videoRef.current && cameraReady && !cameraFallback && videoRef.current.videoWidth > 0) {
-      ctx.drawImage(videoRef.current, 0, 0, W, H);
-    } else {
-      const grad = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W / 1.2);
-      grad.addColorStop(0, '#1e1b4b');
-      grad.addColorStop(1, '#090d16');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
-    }
-
-    // 2) AR 홀로그램 오버레이 프레임 합성
-    ctx.strokeStyle = '#38BDF8';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(20, 20, W - 40, H - 40);
-
-    // 상단 홀로그램 배너
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-    ctx.fillRect(20, 20, W - 40, 64);
-    ctx.fillStyle = '#38BDF8';
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillText(
-      `🔮 WEB AR 360° SYNERGY CERTIFIED · ${teamObj?.name || normTeamId}`,
-      42,
-      60
-    );
-
-    // 하단 칭찬 & 시너지 요약 배너
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
-    ctx.fillRect(20, H - 96, W - 40, 76);
-    ctx.fillStyle = '#FBBF24';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.fillText(
-      `🏆 ${arCaption || `${teamObj?.name || '우리 조'} 원팀 홀로그램 인증 완료!`}`,
-      42,
-      H - 58
-    );
-    ctx.fillStyle = '#E2E8F0';
-    ctx.font = '16px sans-serif';
-    ctx.fillText(
-      `💎 칭찬: ${(praiseNote || '최고의 동료들').slice(0, 36)}`,
-      42,
-      H - 32
-    );
-
-    return canvas.toDataURL('image/jpeg', 0.84);
-  };
-
-  // 갤러리/카메라 파일 업로드 시 AR 홀로그램 프레임 합성
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const W = 800;
-        const H = 600;
-        canvas.width = W;
-        canvas.height = H;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(img, 0, 0, W, H);
-          ctx.strokeStyle = '#A855F7';
-          ctx.lineWidth = 6;
-          ctx.strokeRect(18, 18, W - 36, H - 36);
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-          ctx.fillRect(18, H - 80, W - 36, 62);
-          ctx.fillStyle = '#FBBF24';
-          ctx.font = 'bold 20px sans-serif';
-          ctx.fillText(
-            `🔮 AR SYNERGY · ${teamObj?.name || normTeamId} (${LIVE_EVENT_CONFIG.brandTitle})`,
-            36,
-            H - 42
-          );
-          setArPhotoUrl(canvas.toDataURL('image/jpeg', 0.84));
-        }
-      };
-      img.src = ev.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-    e.target.value = '';
-  };
-
-  // 아티팩트별 봉인 해제 저장
-  const handleUnlockArtifact = async (item: ArTreasureItem) => {
-    if (item.id === 'crystal_core' && !praiseNote.trim()) {
-      alert('우리 조원에게 전할 칭찬과 이름을 한 줄로 입력해 주세요!');
-      return;
-    }
-
-    let finalPhotoUrl = arPhotoUrl;
-    if (item.id === 'oneteam_trophy' && !finalPhotoUrl) {
-      finalPhotoUrl = captureLiveArFrame();
-      setArPhotoUrl(finalPhotoUrl);
-    }
-
+  const persistArData = async (nextData: ArMissionData) => {
     setIsSaving(true);
-    const nextCaptured = Array.from(new Set([...capturedIds, item.id]));
-    const isNowCompleted = nextCaptured.length >= AR_TREASURES.length;
-    const nowIso = new Date().toISOString();
-
-    const arPayload: Record<string, any> = {
-      teamId: normTeamId,
-      teamName: teamObj?.name || normTeamId,
-      capturedIds: nextCaptured,
-      praiseNote: praiseNote.trim(),
-      synergyChoice,
-      arPhotoUrl: finalPhotoUrl || null,
-      arCaption: arCaption.trim() || `${teamObj?.name || normTeamId} AR 시너지 스냅샷`,
-      completed: isNowCompleted,
-      completedAt: isNowCompleted ? nowIso : undefined,
-      updatedAt: nowIso,
-      submittedBy: participantName || '참가자',
-    };
-
     try {
       if (FIREBASE_DB_URL) {
         await fetch(`${FIREBASE_DB_URL}/sessions/trekking2026/arMissions/${normTeamId}.json`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(arPayload),
+          body: JSON.stringify(nextData),
         });
-
-        // 3단계 AR 스냅샷 완료 시 themeGardenPhotos 경로에도 자동 저장하여 STEP 4 사진투표에 100% 연동
-        if (item.id === 'oneteam_trophy' && finalPhotoUrl) {
-          const photoRecord = {
-            teamId: normTeamId,
-            teamName: teamObj?.name || normTeamId,
-            photoUrl: finalPhotoUrl,
-            uploadedBy: participantName || '참가자',
-            uploadedCompany: LIVE_EVENT_CONFIG.venueName || '',
-            uploadedAt: nowIso,
-            status: 'submitted',
-            caption:
-              arCaption.trim() ||
-              `[AR 홀로그램 인증] ${praiseNote.trim() ? `칭찬: ${praiseNote.trim()}` : ''}`,
-          };
-          await fetch(
-            `${FIREBASE_DB_URL}/sessions/trekking2026/themeGardenPhotos/${normTeamId}.json`,
-            {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(photoRecord),
-            }
-          );
-          try {
-            await set(
-              ref(rtdb, `sessions/trekking2026/themeGardenPhotos/${normTeamId}`),
-              photoRecord
-            );
-          } catch {}
-        }
       }
       try {
-        await update(ref(rtdb, `sessions/trekking2026/arMissions/${normTeamId}`), arPayload);
+        await update(ref(rtdb, `sessions/trekking2026/arMissions/${normTeamId}`), nextData as any);
       } catch {}
-
-      setCapturedIds(nextCaptured);
-      setCompleted(isNowCompleted);
-      setSelectedArtifact(null);
-      showToast(`✨ [${item.emoji} ${item.name}] 봉인 해제 완료!`);
-      if (isNowCompleted) {
-        try {
-          fireConfetti();
-        } catch {}
-      }
+      setArData(nextData);
       onMissionUpdated?.();
     } finally {
       setIsSaving(false);
     }
   };
 
-  if (!isOpen) return null;
+  // 보물 1: 스피드 퀴즈 정답 처리
+  const handleSelectQuiz = async (opt: { label: string; correct: boolean }) => {
+    if (!opt.correct) {
+      setQuizWrongMsg('아쉬워요! 다시 한 번 골라보세요 😄');
+      return;
+    }
+    setQuizWrongMsg(null);
+    const nextIds = Array.from(new Set([...arData.capturedIds, 'treasure_quiz']));
+    const allDone = nextIds.length >= AR_TREASURES.length;
+    await persistArData({
+      ...arData,
+      capturedIds: nextIds,
+      quizAnswer: opt.label,
+      completed: allDone || arData.completed,
+      completedAt: allDone ? new Date().toISOString() : arData.completedAt,
+      updatedBy: participantName || '참가자',
+    });
+    setActiveTreasure(null);
+    showToast('🧭 보물 1 [황금 나침반] 획득! 뒤로 돌아 보물 2를 찾아보세요!');
+    try {
+      fireConfetti({ count: 55 });
+    } catch {}
+  };
 
-  const activeTarget = AR_TREASURES.find(
-    item => !capturedIds.includes(item.id) && Math.abs(angleDiff(item.targetYaw, yaw)) <= 26
-  );
+  // 보물 2: 극한 밸런스 게임 선택 처리
+  const handleSelectBalance = async (choice: string) => {
+    const nextIds = Array.from(new Set([...arData.capturedIds, 'treasure_balance']));
+    const allDone = nextIds.length >= AR_TREASURES.length;
+    await persistArData({
+      ...arData,
+      capturedIds: nextIds,
+      balanceChoice: choice,
+      completed: allDone || arData.completed,
+      completedAt: allDone ? new Date().toISOString() : arData.completedAt,
+      updatedBy: participantName || '참가자',
+    });
+    setActiveTreasure(null);
+    showToast('💎 보물 2 [시너지 크리스탈] 획득! 이제 마지막 왕관을 찾으세요!');
+    try {
+      fireConfetti({ count: 55 });
+    } catch {}
+  };
+
+  // 보물 3: 우리 조 필승 구호 봉인 해제
+  const handleSaveCrown = async () => {
+    if (!cheerInput.trim()) {
+      alert('우리 조만의 파이팅·필승 구호를 한 줄 입력해 주세요!');
+      return;
+    }
+    const nextIds = Array.from(new Set([...arData.capturedIds, 'treasure_crown']));
+    const allDone = nextIds.length >= AR_TREASURES.length;
+    await persistArData({
+      ...arData,
+      capturedIds: nextIds,
+      cheerSlogan: cheerInput.trim(),
+      completed: allDone,
+      completedAt: allDone ? new Date().toISOString() : arData.completedAt,
+      updatedBy: participantName || '참가자',
+    });
+    setActiveTreasure(null);
+    showToast(
+      allDone
+        ? `🎉 보물 3종 모두 획득! 우리 조 보너스 +${rewardPoints}pt 적립!`
+        : '👑 보물 3 [히든 왕관] 획득! 남은 보물도 찾아보세요!'
+    );
+    try {
+      fireConfetti({ count: allDone ? 120 : 60, spread: 95 });
+    } catch {}
+  };
+
+  // 수동으로 각도를 이동했을 때 센서 기준각도 함께 재보정하여 튕겨 돌아오지 않게 처리
+  const jumpToHeading = (targetAngle: number) => {
+    headingRef.current = targetAngle;
+    setHeading(targetAngle);
+    if (lastRawSensorDegRef.current !== null) {
+      baseOrientationRef.current = (lastRawSensorDegRef.current - targetAngle + 60 + 720) % 360;
+    }
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    isDraggingRef.current = true;
+    dragStartXRef.current = e.touches[0].clientX;
+    dragStartHeadingRef.current = headingRef.current;
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (dragStartXRef.current === null) return;
+    const dx = e.touches[0].clientX - dragStartXRef.current;
+    const next = (dragStartHeadingRef.current - dx * 0.45 + 720) % 360;
+    jumpToHeading(next);
+  };
+  const handleTouchEnd = () => {
+    isDraggingRef.current = false;
+    dragStartXRef.current = null;
+  };
+
+  const capturedCount = arData.capturedIds.length;
+  const isAllCaptured = capturedCount >= AR_TREASURES.length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 font-['Noto_Sans_KR']">
-      <div className="bg-[#0E1320] border border-purple-500/45 rounded-3xl max-w-[430px] w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 bg-black flex flex-col max-w-[430px] mx-auto overflow-hidden select-none">
+      {/* 카메라 / 가상 360° 배경 */}
+      <div
+        className="relative flex-1 overflow-hidden bg-gradient-to-b from-[#0A1024] via-[#101936] to-[#080D1B]"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        <video
+          ref={videoRef}
+          playsInline
+          muted
+          autoPlay
+          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
+            cameraReady ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
+
+        {/* AR HUD 그리드 오버레이 */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-25"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at center, rgba(168,85,247,0.3) 0%, transparent 70%), linear-gradient(rgba(56,189,248,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.12) 1px, transparent 1px)',
+            backgroundSize: '100% 100%, 40px 40px, 40px 40px',
+          }}
+        />
+
         {/* 상단 헤더 */}
-        <div className="bg-gradient-to-r from-purple-950/90 via-indigo-950/80 to-slate-900 px-4 py-3 border-b border-white/10 flex items-center justify-between shrink-0">
-          <div>
-            <span className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-400/30">
-              INDOOR TEAM SYNERGY MISSION 2
-            </span>
-            <h2 className="text-[16px] font-black text-white mt-0.5 flex items-center gap-1.5">
-              🔮 {missionTitle}
-            </h2>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setFacingMode(m => (m === 'environment' ? 'user' : 'environment'))}
-              className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-purple-200"
-              title="전면/후면 카메라 전환"
-            >
-              🔄 {facingMode === 'environment' ? '셀카전환' : '후면전환'}
-            </button>
+        <div className="relative z-20 p-3.5 bg-gradient-to-b from-black/85 via-black/50 to-transparent">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-black text-purple-300 tracking-wider">
+                🔮 360° AR 보물찾기 · {teamObj?.name || normTeamId}
+              </span>
+              <h2 className="text-[17px] font-black text-white leading-tight">
+                숨겨진 보물 3종을 찾아라!
+              </h2>
+            </div>
             <button
               type="button"
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center text-sm font-bold"
+              className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20"
             >
-              ✕
+              홈으로 ✕
             </button>
           </div>
-        </div>
 
-        {/* 360도 AR 뷰파인더 영역 */}
-        <div
-          className="relative w-full h-[290px] bg-slate-950 overflow-hidden select-none cursor-grab active:cursor-grabbing shrink-0"
-          onMouseDown={e => handlePointerDown(e.clientX)}
-          onMouseMove={e => handlePointerMove(e.clientX)}
-          onMouseUp={handlePointerUp}
-          onMouseLeave={handlePointerUp}
-          onTouchStart={e => e.touches[0] && handlePointerDown(e.touches[0].clientX)}
-          onTouchMove={e => e.touches[0] && handlePointerMove(e.touches[0].clientX)}
-          onTouchEnd={handlePointerUp}
-        >
-          <video
-            ref={videoRef}
-            playsInline
-            muted
-            autoPlay
-            className={`absolute inset-0 w-full h-full object-cover ${
-              cameraReady && !cameraFallback ? 'opacity-90' : 'opacity-0'
-            }`}
-          />
-
-          {(!cameraReady || cameraFallback) && (
-            <div
-              className="absolute inset-0 bg-[radial-gradient(circle_at_center,#1e1b4b_0%,#090d16_100%)]"
-              style={{
-                backgroundImage:
-                  'linear-gradient(rgba(139,92,246,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(139,92,246,0.14) 1px, transparent 1px)',
-                backgroundSize: '28px 28px',
-                backgroundPosition: `${-yaw * 2}px center`,
-              }}
-            />
-          )}
-
-          {/* 상단 레이더 바 */}
-          <div className="absolute top-2.5 left-2.5 right-2.5 bg-black/70 backdrop-blur-md border border-white/15 rounded-xl px-3 py-1.5 flex items-center justify-between text-xs z-20">
-            <div className="flex items-center gap-1.5">
-              <span className="text-purple-300 font-bold">🧭 {yaw}°</span>
-              {needsGyroPermission ? (
+          {/* 진행도 칩 3개 */}
+          <div className="grid grid-cols-3 gap-1.5 mt-2.5">
+            {AR_TREASURES.map(t => {
+              const done = arData.capturedIds.includes(t.id);
+              return (
                 <button
+                  key={t.id}
                   type="button"
-                  onClick={e => {
-                    e.stopPropagation();
-                    requestGyroPermission();
+                  onClick={() => {
+                    jumpToHeading(t.targetAngle);
                   }}
-                  className="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-[10.5px] animate-pulse"
-                >
-                  📱 공간회전 센서 켜기
-                </button>
-              ) : (
-                <span className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
-                  gyroActive ? 'bg-emerald-500/25 text-emerald-300' : 'bg-white/10 text-slate-400'
-                }`}>
-                  {gyroActive ? '자이로 ON' : '터치/회전'}
-                </span>
-              )}
-            </div>
-            <div className="flex items-center gap-1">
-              {AR_TREASURES.map(item => {
-                const isFound = capturedIds.includes(item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={e => {
-                      e.stopPropagation();
-                      setTargetYawSmooth(item.targetYaw);
-                    }}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
-                      isFound
-                        ? 'bg-emerald-500/30 border-emerald-400 text-emerald-200'
-                        : 'bg-white/10 border-white/20 text-slate-200'
-                    }`}
-                  >
-                    {item.emoji} {isFound ? '완료' : `${item.targetYaw}°`}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 시야 밖 아티팩트 방향 유도 인디케이터 (좌/우 화살표) */}
-          {(() => {
-            const nextUnfound = AR_TREASURES.find(t => !capturedIds.includes(t.id));
-            if (!nextUnfound) return null;
-            const d = angleDiff(nextUnfound.targetYaw, yaw);
-            if (Math.abs(d) <= 45) return null;
-            const isRight = d > 0;
-            return (
-              <div
-                onClick={e => {
-                  e.stopPropagation();
-                  setTargetYawSmooth(nextUnfound.targetYaw);
-                }}
-                className={`absolute top-1/2 -translate-y-1/2 ${
-                  isRight ? 'right-2.5' : 'left-2.5'
-                } bg-amber-400/90 text-slate-950 font-black text-xs px-2.5 py-2 rounded-2xl shadow-xl cursor-pointer animate-pulse z-20 flex items-center gap-1`}
-              >
-                {!isRight && <span>◀</span>}
-                <span>{nextUnfound.emoji} {nextUnfound.stepNum}단계</span>
-                {isRight && <span>▶</span>}
-              </div>
-            );
-          })()}
-
-          {/* 360도 AR 오브젝트 */}
-          {AR_TREASURES.map(item => {
-            const diff = angleDiff(item.targetYaw, yaw);
-            if (Math.abs(diff) > 65) return null;
-            const offsetPercent = 50 + (diff / 55) * 50;
-            const isFound = capturedIds.includes(item.id);
-            const isLockedOn = Math.abs(diff) <= 26;
-
-            return (
-              <div
-                key={item.id}
-                style={{ left: `${offsetPercent}%` }}
-                className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center"
-              >
-                <button
-                  type="button"
-                  onClick={() => setSelectedArtifact(item)}
-                  className={`w-20 h-20 rounded-3xl flex flex-col items-center justify-center shadow-2xl border-2 transition-transform ${
-                    isFound
-                      ? 'bg-emerald-950/85 border-emerald-400 scale-95'
-                      : isLockedOn
-                      ? `bg-gradient-to-br ${item.badgeColor} border-white scale-110 animate-bounce`
-                      : 'bg-black/70 border-purple-400/50 scale-95'
+                  className={`px-2 py-1.5 rounded-xl border text-left transition-all ${
+                    done
+                      ? 'bg-emerald-500/25 border-emerald-400/60 text-emerald-200'
+                      : 'bg-black/50 border-white/15 text-slate-300 hover:border-purple-400/60'
                   }`}
                 >
-                  <span className="text-3xl">{item.emoji}</span>
-                  <span className="text-[10px] font-black text-white mt-0.5">
-                    {isFound ? '해제됨' : '미션열기'}
-                  </span>
+                  <div className="flex items-center justify-between text-[11px] font-black">
+                    <span>{t.emoji} 보물 {t.step}</span>
+                    <span>{done ? '✓' : `${t.targetAngle}°`}</span>
+                  </div>
+                  <p className="text-[10.5px] opacity-85 truncate mt-0.5">{t.title}</p>
                 </button>
-                <span className="mt-1 px-2.5 py-0.5 rounded-full bg-black/80 border border-white/20 text-[11px] font-bold text-white whitespace-nowrap">
-                  {item.stepNum}. {item.name}
+              );
+            })}
+          </div>
+
+          {needsSensorPermission && (
+            <button
+              type="button"
+              onClick={handleRequestSensorPermission}
+              className="mt-2 w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs shadow-lg"
+            >
+              🧭 회전 센서 켜기 (휴대폰 돌려서 보물 찾기)
+            </button>
+          )}
+        </div>
+
+        {/* 토스트 메시지 */}
+        {toastMsg && (
+          <div className="absolute top-36 left-4 right-4 z-30 bg-emerald-500/95 text-slate-950 font-black text-[13px] px-4 py-2.5 rounded-2xl text-center shadow-2xl animate-fade-in">
+            {toastMsg}
+          </div>
+        )}
+
+        {/* 화면 밖 다음 보물 방향 화살표 */}
+        {!isAllCaptured && nextUncaptured && Math.abs(nextDiff) > 36 && (
+          <div className="absolute top-1/2 -translate-y-1/2 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
+            {nextDiff < 0 ? (
+              <div className="bg-purple-600/90 text-white px-3 py-1.5 rounded-full text-xs font-black border border-purple-300 shadow-xl animate-pulse">
+                ◀ 왼쪽으로 돌기 ({nextUncaptured.emoji} {Math.abs(Math.round(nextDiff))}°)
+              </div>
+            ) : (
+              <div />
+            )}
+            {nextDiff > 0 ? (
+              <div className="bg-purple-600/90 text-white px-3 py-1.5 rounded-full text-xs font-black border border-purple-300 shadow-xl animate-pulse">
+                ({nextUncaptured.emoji} {Math.abs(Math.round(nextDiff))}°) 오른쪽으로 돌기 ▶
+              </div>
+            ) : (
+              <div />
+            )}
+          </div>
+        )}
+
+        {/* 360° 공간에 떠 있는 AR 보물 오브젝트 */}
+        {AR_TREASURES.map(t => {
+          const diff = getAngleDiff(t.targetAngle, heading);
+          if (Math.abs(diff) > 55) return null;
+          const xPct = 50 + (diff / 55) * 44;
+          const done = arData.capturedIds.includes(t.id);
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setQuizWrongMsg(null);
+                setActiveTreasure(t);
+              }}
+              style={{ left: `${xPct}%`, top: '48%' }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center group active:scale-90 transition-transform"
+            >
+              <div
+                className={`w-24 h-24 rounded-3xl flex flex-col items-center justify-center border-2 shadow-2xl backdrop-blur-md transition-transform ${
+                  done
+                    ? 'bg-emerald-500/30 border-emerald-300'
+                    : 'bg-purple-950/80 border-amber-300 shadow-amber-400/30 ring-4 ring-amber-300/20'
+                }`}
+              >
+                <span className="text-4xl">{t.emoji}</span>
+                <span className="text-[10.5px] font-black text-white mt-1">
+                  {done ? '✓ 획득 완료' : '터치해서 열기!'}
                 </span>
               </div>
-            );
-          })}
-
-          {/* 중앙 조준선 */}
-          <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-            <div
-              className={`w-32 h-32 rounded-full border-2 transition-all flex items-center justify-center ${
-                activeTarget
-                  ? 'border-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.5)] scale-105'
-                  : 'border-white/25 border-dashed'
-              }`}
-            >
-              <div className="w-2 h-2 rounded-full bg-amber-400/80" />
-            </div>
-          </div>
-
-          {toastMsg && (
-            <div className="absolute bottom-12 left-1/2 -translate-x-1/2 bg-emerald-500 text-slate-950 font-black text-xs px-4 py-1.5 rounded-full shadow-xl">
-              {toastMsg}
-            </div>
-          )}
-
-          <div className="absolute bottom-2 left-2.5 right-2.5 bg-black/70 backdrop-blur-md rounded-xl px-3 py-1 text-center text-[11px] text-slate-200 border border-white/10">
-            👆 화면을 좌우로 드래그하거나 회전하여 3개의 AR 가치 아티팩트를 포착하고 봉인을 해제하세요!
-          </div>
-        </div>
-
-        {/* 하단 봉인 해제 미션 패널 */}
-        <div className="p-4 space-y-3 overflow-y-auto flex-1">
-          {selectedArtifact ? (
-            <div className="bg-[#181F36] border-2 border-amber-400/70 rounded-2xl p-3.5 space-y-2.5 animate-fade-in">
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-black text-amber-300 flex items-center gap-1.5">
-                  {selectedArtifact.emoji} {selectedArtifact.stepNum}단계: {selectedArtifact.name} 봉인 해제
-                </h4>
-                <button
-                  type="button"
-                  onClick={() => setSelectedArtifact(null)}
-                  className="text-xs text-slate-400 hover:text-white"
-                >
-                  닫기 ✕
-                </button>
+              <div className="mt-1.5 px-3 py-1 rounded-full bg-black/80 border border-white/20 text-center">
+                <p className="text-xs font-black text-white">{t.title}</p>
+                <p className="text-[10.5px] text-amber-300 font-bold">{t.subtitle}</p>
               </div>
+            </button>
+          );
+        })}
 
-              {selectedArtifact.id === 'crystal_core' && (
-                <div className="space-y-2">
-                  <p className="text-xs text-slate-200">
-                    💬 <strong>칭찬 릴레이 미션:</strong> 오늘 우리 조에서 가장 밝은 에너지를 준 동료의 이름과 칭찬 한마디를 남겨주세요!
-                  </p>
-                  <input
-                    type="text"
-                    value={praiseNote}
-                    onChange={e => setPraiseNote(e.target.value)}
-                    placeholder="예: 김OO님, 밝은 미소로 조 분위기를 이끌어주셔서 감사합니다!"
-                    className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white"
-                  />
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => handleUnlockArtifact(selectedArtifact)}
-                    className="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-xs"
-                  >
-                    💎 소통의 크리스탈 봉인 해제 완료
-                  </button>
-                </div>
+        {/* 하단 나침반 & 완료 배너 */}
+        <div className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/95 via-black/75 to-transparent space-y-2.5">
+          {isAllCaptured ? (
+            <div className="bg-emerald-500/20 border border-emerald-400/60 rounded-2xl p-3 text-center space-y-1.5">
+              <p className="text-sm font-black text-emerald-300">
+                🎉 3종 보물 모두 획득 완료! (+{rewardPoints}pt 적립)
+              </p>
+              {arData.cheerSlogan && (
+                <p className="text-xs text-white font-bold">
+                  👑 우리 조 필승 구호: "{arData.cheerSlogan}"
+                </p>
               )}
-
-              {selectedArtifact.id === 'golden_key' && (
-                <div className="space-y-2">
-                  <p className="text-xs text-slate-200">
-                    🔑 <strong>팀 시너지 밸런스:</strong> 우리 조원들이 생각하는 "최고의 원팀 시너지가 나는 순간"을 함께 골라주세요!
-                  </p>
-                  <div className="space-y-1.5">
-                    {SYNERGY_CHOICES.map(choice => (
-                      <button
-                        key={choice}
-                        type="button"
-                        onClick={() => setSynergyChoice(choice)}
-                        className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold border transition-all ${
-                          synergyChoice === choice
-                            ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                            : 'bg-black/40 border-white/10 text-slate-300'
-                        }`}
-                      >
-                        {synergyChoice === choice ? '✓ ' : '• '} {choice}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => handleUnlockArtifact(selectedArtifact)}
-                    className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs"
-                  >
-                    🔑 이노베이션 황금열쇠 봉인 해제 완료
-                  </button>
-                </div>
-              )}
-
-              {selectedArtifact.id === 'oneteam_trophy' && (
-                <div className="space-y-2.5">
-                  <p className="text-xs text-slate-200">
-                    📸 <strong>AR 홀로그램 단체 스냅샷:</strong> 조원들과 함께 카메라를 보며 하이파이브/브이 포즈를 취하고 <strong>[AR 홀로그램 스냅샷 찍기]</strong> 또는 사진 업로드를 진행해 주세요! *(STEP 4 사진투표 갤러리에 자동 등록됩니다)*
-                  </p>
-
-                  {arPhotoUrl && (
-                    <img
-                      src={arPhotoUrl}
-                      alt="AR 스냅샷"
-                      className="w-full h-36 object-cover rounded-xl border border-purple-400/50"
-                    />
-                  )}
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const snap = captureLiveArFrame();
-                        if (snap) setArPhotoUrl(snap);
-                      }}
-                      className="py-2.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/35 border border-purple-400 text-purple-200 text-xs font-black"
-                    >
-                      📸 현재 AR 화면 즉시 캡처
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-xs font-bold"
-                    >
-                      🖼️ 휴대폰 사진에 AR 합성
-                    </button>
-                    <input
-                      ref={fileInputRef}
-                      type="file"
-                      accept="image/*"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </div>
-
-                  <input
-                    type="text"
-                    value={arCaption}
-                    onChange={e => setArCaption(e.target.value)}
-                    placeholder="사진 한 줄 메시지 (예: 우리 조 시너지 최고!)"
-                    className="w-full bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-xs text-white"
-                  />
-
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => handleUnlockArtifact(selectedArtifact)}
-                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-400 to-pink-500 text-slate-950 font-black text-xs shadow-lg"
-                  >
-                    🏆 AR 스냅샷 저장 & 원팀 트로피 봉인 해제!
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-full py-2 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs"
+              >
+                홈 화면으로 돌아가기
+              </button>
             </div>
           ) : (
-            <>
-              {completed ? (
-                <div className="bg-gradient-to-r from-emerald-500/25 to-teal-500/20 border border-emerald-400/60 rounded-2xl p-3 text-center">
-                  <h3 className="text-[14.5px] font-black text-emerald-300">
-                    🎉 3대 가치 캡처 & AR 홀로그램 스냅샷 완료! (+{rewardPoints}pt 획득)
-                  </h3>
-                  <p className="text-[11.5px] text-slate-300 mt-0.5">
-                    아래 카드를 눌러 언제든 답변이나 AR 사진을 수정할 수 있습니다.
-                  </p>
-                </div>
-              ) : activeTarget ? (
-                <button
-                  type="button"
-                  onClick={() => setSelectedArtifact(activeTarget)}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-500 to-pink-500 text-slate-950 font-black text-[14.5px] shadow-xl animate-pulse"
-                >
-                  ✨ [{activeTarget.emoji} {activeTarget.name}] 포착! 터치하여 봉인 해제 미션 열기
-                </button>
-              ) : null}
-
-              {/* 3개 아티팩트 슬롯 */}
-              <div className="grid grid-cols-3 gap-2">
-                {AR_TREASURES.map(item => {
-                  const isFound = capturedIds.includes(item.id);
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setTargetYawSmooth(item.targetYaw);
-                        setSelectedArtifact(item);
-                      }}
-                      className={`rounded-xl p-2 text-center border transition-all ${
-                        isFound
-                          ? 'bg-emerald-500/15 border-emerald-400/50 text-emerald-200'
-                          : 'bg-[#171F32] border-white/10 text-slate-300 hover:border-purple-400/50'
-                      }`}
-                    >
-                      <div className="text-xl">{item.emoji}</div>
-                      <div className="text-[11px] font-bold truncate mt-0.5">{item.name}</div>
-                      <div className="text-[10px] text-slate-400 truncate">{item.missionLabel}</div>
-                      <div className="text-[10px] font-extrabold mt-0.5 text-amber-300">
-                        {isFound ? '✅ 해제 완료' : `🔓 ${item.targetYaw}° 열기`}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
+            <div className="bg-black/60 border border-white/15 rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+              <span className="text-slate-300 font-bold">
+                {sensorActive ? '📡 360° 회전 감지 중' : '👆 화면을 좌우로 밀어 탐색'}
+              </span>
+              <span className="font-mono font-black text-amber-300">
+                방위 {Math.round(heading)}° · {capturedCount}/3 획득
+              </span>
+            </div>
           )}
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-bold text-xs"
-          >
-            닫기
-          </button>
+          {cameraError && (
+            <p className="text-[11px] text-slate-400 text-center">{cameraError}</p>
+          )}
         </div>
       </div>
+
+      {/* 보물 터치 시 열리는 밝은 어드벤처 미니 미션 팝업 */}
+      {activeTreasure && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-[380px] bg-white border-2 border-sky-100 rounded-[28px] p-5 space-y-4 shadow-2xl text-slate-800">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <span className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-3xl shadow-sm">
+                  {activeTreasure.emoji}
+                </span>
+                <div>
+                  <span className="text-[11px] font-black text-[#0078D4]">
+                    보물 {activeTreasure.step} · {activeTreasure.title}
+                  </span>
+                  <h3 className="text-[16.5px] font-black text-slate-900">{activeTreasure.subtitle}</h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTreasure(null)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 font-bold hover:bg-slate-200"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* 보물 1: 팀워크 스피드 퀴즈 */}
+            {activeTreasure.id === 'treasure_quiz' && (
+              <div className="space-y-2.5">
+                <p className="text-[14px] text-slate-700 font-bold bg-sky-50 p-3.5 rounded-2xl border border-sky-200/80 leading-relaxed">
+                  Q. 여러 사람이 함께 협력해 일할 때, 혼자 할 때보다 <strong className="text-[#0078D4]">'1+1이 2보다 커지는 효과'</strong>를 뜻하는 단어는?
+                </p>
+                {quizWrongMsg && (
+                  <p className="text-xs font-bold text-rose-500 text-center">{quizWrongMsg}</p>
+                )}
+                <div className="space-y-2">
+                  {QUIZ_OPTIONS.map(opt => (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => handleSelectQuiz(opt)}
+                      className="w-full py-3 px-4 rounded-2xl bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-400 text-left text-[14px] font-extrabold text-slate-800 transition-all active:scale-[0.98]"
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 보물 2: 극한 밸런스 게임 */}
+            {activeTreasure.id === 'treasure_balance' && (
+              <div className="space-y-3">
+                <p className="text-[14px] text-slate-700 font-bold bg-sky-50 p-3.5 rounded-2xl border border-sky-200/80 leading-relaxed">
+                  Q. 우리 조가 <strong className="text-[#0078D4]">둘 중 하나를 꼭 골라야 한다면</strong> 어느 팀을 선택할까요?
+                </p>
+                <div className="space-y-2">
+                  {BALANCE_OPTIONS.map(opt => (
+                    <button
+                      key={opt}
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => handleSelectBalance(opt)}
+                      className={`w-full py-3.5 px-4 rounded-2xl border-2 text-left text-[14px] font-black transition-all active:scale-[0.98] ${
+                        arData.balanceChoice === opt
+                          ? 'bg-sky-50 border-[#0078D4] text-[#0078D4]'
+                          : 'bg-slate-50 hover:bg-sky-50 border-slate-200 hover:border-sky-300 text-slate-800'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* 보물 3: 우리 조 필승 구호 봉인 해제 */}
+            {activeTreasure.id === 'treasure_crown' && (
+              <div className="space-y-3">
+                <p className="text-[14px] text-slate-700 font-bold bg-purple-50 p-3.5 rounded-2xl border border-purple-200 leading-relaxed">
+                  👑 마지막 히든 왕관의 봉인을 풀기 위해 <strong className="text-purple-700">우리 조만의 파이팅·필승 구호</strong>를 한 줄로 외쳐주세요!
+                </p>
+                <input
+                  type="text"
+                  value={cheerInput}
+                  onChange={e => setCheerInput(e.target.value)}
+                  maxLength={40}
+                  placeholder="예: 1조가 최고다! 하나 되어 끝까지 파이팅!"
+                  className="w-full bg-slate-50 border border-purple-200 rounded-2xl px-3.5 py-3 text-[14px] font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:border-purple-500 focus:bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={handleSaveCrown}
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#0078D4] to-sky-500 hover:brightness-105 text-white font-black text-[14.5px] shadow-lg shadow-sky-500/25 active:scale-[0.98]"
+                >
+                  {isSaving ? '봉인 해제 중...' : '👑 필승 구호 등록 & 보물상자 열기'}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

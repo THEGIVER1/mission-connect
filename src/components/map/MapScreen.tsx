@@ -1412,31 +1412,26 @@ const MapScreen: React.FC = () => {
   }, [focusedCourse, selectedSpotId, myLocation]);
 
   return (
-    <div className="max-w-[430px] mx-auto bg-[#0D1117] min-h-screen pb-24 font-['Noto_Sans_KR'] flex flex-col text-slate-100 select-none">
-      {/* 상단 헤더 */}
-      <header className="bg-[#13192A] border-b border-white/8 px-4 pt-3 pb-3 relative flex-shrink-0 z-10">
-        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-red-600 to-orange-500" />
-        <div className="flex items-center justify-between">
+    <div className="max-w-[430px] mx-auto bg-gradient-to-b from-[#E2EFFB] via-[#EEF6FD] to-[#F7FAF8] min-h-screen pb-28 font-['Noto_Sans_KR'] flex flex-col text-slate-800 select-none">
+      {/* 상단 플로팅 헤더 (두산 인데버 블루 #005EB8) */}
+      <header className="px-3.5 pt-3.5 pb-2 flex-shrink-0 z-10">
+        <div className="bg-white/95 backdrop-blur-md border border-[#005EB8]/15 rounded-3xl px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,94,184,0.08)] flex items-center justify-between">
           <button
             onClick={() => navigate('/')}
-            className="w-9 h-9 rounded-xl bg-[#1A2235] border border-white/8 flex items-center justify-center text-white text-base active:scale-95"
+            className="w-9 h-9 rounded-2xl bg-[#E6F1FC] border border-[#005EB8]/20 flex items-center justify-center text-[#005EB8] font-black text-base active:scale-95"
           >
             ←
           </button>
           <div className="text-center">
-            {IS_PILOT_MODE ? (
-              <>
-                <span className="font-bebas text-xl tracking-widest text-white">
-                  SATELLITE <span className="text-sky-400">TREKKING MAP</span>
-                </span>
-                <p className="text-[12.5px] text-slate-400">두산연강원 트레킹 코스 · 두산 저수지 지도</p>
-              </>
-            ) : (
-              <span className="text-[22px] font-extrabold tracking-wide text-white">코스지도</span>
+            <span className="text-[15.5px] font-black text-slate-800 tracking-tight">
+              🗺️ 두산연강원 <span className="text-[#005EB8]">코스지도</span>
+            </span>
+            {IS_PILOT_MODE && (
+              <p className="text-[11px] font-bold text-slate-500">두산연강원 트레킹 · 두산 저수지</p>
             )}
           </div>
-          <span className="text-[13.5px] bg-sky-500/15 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
-            {gpsAccuracy !== null ? `±${Math.round(gpsAccuracy)}m` : '🛰️ 위성지도'}
+          <span className="text-[11px] bg-[#E6F1FC] text-[#005EB8] border border-[#005EB8]/20 px-2.5 py-1 rounded-full font-extrabold flex items-center gap-1">
+            {gpsAccuracy !== null ? `±${Math.round(gpsAccuracy)}m` : '🛰️ 위성'}
           </span>
         </div>
       </header>
@@ -1484,7 +1479,7 @@ const MapScreen: React.FC = () => {
       )}
 
       {/* 거점 스팟 퀵 선택 바 */}
-      <div className="bg-[#0E1422] border-b border-white/5 px-3 py-1.5 flex gap-1.5 overflow-x-auto z-10">
+      <div className="px-3.5 pb-2 flex gap-1.5 overflow-x-auto z-10">
         {venueSpots.map(spot => (
           <button
             key={spot.id}
@@ -1492,10 +1487,10 @@ const MapScreen: React.FC = () => {
               setSelectedSpotId(spot.id);
               mapRef.current?.flyTo([spot.coords.lat, spot.coords.lng], spot.id === 'themeGarden' ? (IS_PILOT_MODE ? 17 : 16) : 17, { duration: 0.9 });
             }}
-            className={`px-2.5 py-1 rounded-lg text-[13.5px] font-bold whitespace-nowrap transition-all flex items-center gap-1 ${
+            className={`px-3 py-1.5 rounded-full text-[12px] font-extrabold whitespace-nowrap transition-all flex items-center gap-1 shadow-sm border ${
               selectedSpotId === spot.id
-                ? 'bg-white/15 text-white border border-white/30 shadow'
-                : 'bg-black/30 text-slate-400 border border-white/5'
+                ? 'bg-[#005EB8] text-white border-[#005EB8]'
+                : 'bg-white/95 text-slate-600 border-[#005EB8]/15'
             }`}
           >
             <span>{spot.emoji}</span>
@@ -1511,7 +1506,7 @@ const MapScreen: React.FC = () => {
       </div>
 
       {/* 실제 Leaflet 위성 지도 뷰포트 */}
-      <div className="relative w-full h-[380px] border-b border-white/8 overflow-hidden bg-[#0A0F1A]">
+      <div className="relative mx-3.5 h-[360px] rounded-3xl border-2 border-white shadow-[0_12px_32px_rgba(0,94,184,0.14)] overflow-hidden bg-slate-200">
         <div ref={mapContainerRef} className="w-full h-full z-0" />
 
         {/* 플로팅 컨트롤 */}
@@ -1519,7 +1514,7 @@ const MapScreen: React.FC = () => {
           <button
             onClick={fetchMyLocation}
             disabled={isLocating}
-            className="w-10 h-10 rounded-xl bg-[#1A2235]/95 border border-white/20 text-white shadow-xl flex items-center justify-center text-lg active:scale-95 transition-all"
+            className="w-10 h-10 rounded-2xl bg-white/95 border border-[#005EB8]/20 text-[#005EB8] shadow-lg flex items-center justify-center text-lg active:scale-95 transition-all"
             title="내 현재 GPS 위치로 이동"
           >
             {isLocating ? '🔄' : '📍'}
@@ -1537,7 +1532,7 @@ const MapScreen: React.FC = () => {
                 mapRef.current.fitBounds(allBounds, { padding: [28, 28], animate: true, duration: 1 });
               }
             }}
-            className="w-10 h-10 rounded-xl bg-[#1A2235]/95 border border-white/20 text-white shadow-xl flex items-center justify-center text-xs font-bold active:scale-95 transition-all"
+            className="w-10 h-10 rounded-2xl bg-white/95 border border-[#005EB8]/20 text-[#005EB8] shadow-lg flex items-center justify-center text-xs font-black active:scale-95 transition-all"
             title="전체 코스 한눈에 보기"
           >
             전체
@@ -1546,57 +1541,57 @@ const MapScreen: React.FC = () => {
       </div>
 
       {/* 선택된 거점 스팟 정보 카드 */}
-      <div className="p-4 flex-1 flex flex-col justify-between">
-        <div className="bg-[#1A2235] border border-white/10 rounded-2xl p-4 space-y-2.5 shadow-xl">
+      <div className="px-3.5 pt-3 flex-1 flex flex-col justify-between">
+        <div className="bg-white/95 border border-[#005EB8]/15 rounded-3xl p-4 space-y-2.5 shadow-[0_8px_24px_rgba(0,94,184,0.08)]">
           <div className="flex items-center justify-between">
-            <span className="text-[14px] font-bold px-2.5 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/30">
+            <span className="text-[12px] font-black px-2.5 py-0.5 rounded-full border bg-[#E6F1FC] text-[#005EB8] border-[#005EB8]/20">
               {selectedSpot.badge}
             </span>
-            <span className="text-[13.5px] text-slate-400">
+            <span className="text-[12px] font-bold text-slate-500">
               {distance !== null ? `약 ${distance}m 거리` : '거리 계산 중'}
             </span>
           </div>
 
           <div>
-            <h3 className="text-[18px] font-bold text-white mb-0.5 flex items-center gap-1.5">
+            <h3 className="text-[17px] font-black text-slate-900 mb-0.5 flex items-center gap-1.5">
               <span>{selectedSpot.emoji}</span>
               <span>{selectedSpot.title}</span>
             </h3>
-            <p className="text-[14px] text-slate-300">
+            <p className="text-[13px] text-slate-600 font-medium">
               {selectedSpot.subtitle}
             </p>
           </div>
 
           {/* 실시간 GPS 좌표 정보 */}
-          <div className="bg-black/40 border border-white/5 p-2 rounded-xl text-[13px] space-y-0.5">
-            <div className="flex justify-between items-center text-slate-300">
-              <span>내 위치: <strong className="text-sky-300 font-mono">{myLocation ? `${myLocation.lat.toFixed(6)}, ${myLocation.lng.toFixed(6)}` : 'GPS 대기'}</strong></span>
+          <div className="bg-[#F4F9FE] border border-[#005EB8]/12 p-2.5 rounded-2xl text-[12px] space-y-0.5">
+            <div className="flex justify-between items-center text-slate-600">
+              <span>내 위치: <strong className="text-[#005EB8] font-mono">{myLocation ? `${myLocation.lat.toFixed(6)}, ${myLocation.lng.toFixed(6)}` : 'GPS 대기'}</strong></span>
               <button
                 onClick={handleCopyCoords}
-                className="text-[12.5px] bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/30 px-2 py-0.5 rounded-md transition-all active:scale-95"
+                className="text-[11.5px] bg-white hover:bg-[#E6F1FC] text-[#005EB8] border border-[#005EB8]/25 px-2 py-0.5 rounded-lg font-bold transition-all active:scale-95"
               >
                 {copiedGps ? '✅ 복사됨' : '📋 좌표 복사'}
               </button>
             </div>
-            <div className="text-slate-400">
-              스팟: <span className="text-slate-300 font-mono">{selectedSpot.coords.lat.toFixed(6)}, {selectedSpot.coords.lng.toFixed(6)}</span>
+            <div className="text-slate-500">
+              스팟: <span className="text-slate-700 font-mono">{selectedSpot.coords.lat.toFixed(6)}, {selectedSpot.coords.lng.toFixed(6)}</span>
             </div>
           </div>
         </div>
 
-        {/* 하단 미션 이동 버튼 (순서: 1. 최고의 스토리 동료 추천 -> 2. 단체사진 올리기) */}
+        {/* 하단 미션 이동 버튼 */}
         <div className="pt-3 flex gap-2">
           <button
             onClick={() => navigate('/people-quest')}
-            className="flex-1 py-3.5 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-bold text-[15px] rounded-xl active:scale-98 transition-all shadow-lg shadow-sky-500/20 flex items-center justify-center gap-1"
+            className="flex-1 py-3.5 bg-gradient-to-r from-[#005EB8] to-[#00A3E0] hover:brightness-105 text-white font-black text-[13.5px] rounded-2xl active:scale-98 transition-all shadow-lg shadow-[#005EB8]/20 flex items-center justify-center gap-1"
           >
-            <span>💬 최고의 스토리 동료 추천</span>
+            <span>💬 동료 스토리 추천</span>
           </button>
           <button
             onClick={() => navigate('/')}
-            className="flex-1 py-3.5 bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white font-bold text-[15px] rounded-xl active:scale-98 transition-all shadow-lg shadow-pink-500/20 flex items-center justify-center gap-1"
+            className="flex-1 py-3.5 bg-gradient-to-r from-[#00A859] to-emerald-500 hover:brightness-105 text-white font-black text-[13.5px] rounded-2xl active:scale-98 transition-all shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1"
           >
-            <span>{IS_PILOT_MODE ? '두산 저수지에서 단체사진 올리기' : '🌹 테마가든 사진 올리기'}</span>
+            <span>{IS_PILOT_MODE ? '📸 저수지 단체사진' : '🌹 테마가든 사진'}</span>
           </button>
         </div>
       </div>

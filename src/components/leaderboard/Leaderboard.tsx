@@ -18,6 +18,9 @@ import {
   calculatePhotoVoteCounts,
 } from '../../utils/scoreCalculator';
 import type { Team } from '../../types';
+import { getTeamMascot } from '../../config/teamMascots';
+import { CharacterRaceTrack } from '../shared/CharacterRaceTrack';
+import { MascotCharacter } from '../shared/MascotCharacter';
 
 // ─────────────────────────────────────────────────────────────────
 // 최종 집결 시간 (매일 2:20 기준) 타이머
@@ -36,26 +39,26 @@ function useSessionTimer() {
 }
 
 // ─────────────────────────────────────────────────────────────────
-// 통계 카드 행
+// 통계 카드 행 (두산 인데버 블루 #005EB8 테마)
 // ─────────────────────────────────────────────────────────────────
 const StatsRow: React.FC<{ teams: Team[] }> = ({ teams }) => {
   const timer = useSessionTimer();
   const totalCompleted = teams.reduce((acc, t) => acc + (t.missionsCompleted || 0), 0);
 
   return (
-    <div className="grid grid-cols-3 gap-2 px-4 py-3">
+    <div className="grid grid-cols-3 gap-2 px-3.5 pt-2.5 pb-1">
       {[
-        { val: `${teams.length}개 조`, label: '참가 조', color: 'text-amber-400' },
-        { val: `${totalCompleted}건`, label: '완료 미션', color: 'text-green-400' },
+        { val: `${teams.length}개 조`, label: '참가 조', color: 'text-[#005EB8]' },
+        { val: `${totalCompleted}건`, label: '완료 미션', color: 'text-[#00A859]' },
         {
           val: timer.done ? '집결 완료' : `${timer.h}:${timer.m}:${timer.s}`,
           label: `${FINAL_GATHERING_LABEL} 집결까지`,
-          color: timer.urgent ? 'text-red-400 animate-pulse' : 'text-sky-400 font-mono',
+          color: timer.urgent ? 'text-rose-500 animate-pulse' : 'text-amber-600 font-mono',
         },
       ].map(({ val, label, color }) => (
-        <div key={label} className="bg-[#1A2235] border border-white/8 rounded-xl p-2.5 text-center shadow">
-          <div className={`font-bebas text-2xl leading-none ${color}`}>{val}</div>
-          <div className="text-[12px] text-slate-400 mt-1">{label}</div>
+        <div key={label} className="bg-white/95 border border-[#005EB8]/15 rounded-2xl p-2.5 text-center shadow-sm">
+          <div className={`font-bebas text-[22px] leading-none ${color}`}>{val}</div>
+          <div className="text-[11px] font-bold text-slate-500 mt-1">{label}</div>
         </div>
       ))}
     </div>
@@ -63,7 +66,7 @@ const StatsRow: React.FC<{ teams: Team[] }> = ({ teams }) => {
 };
 
 // ─────────────────────────────────────────────────────────────────
-// 시상대 TOP 3
+// 시상대 TOP 3 (두산 탐험대 3D 캐릭터 포디움)
 // ─────────────────────────────────────────────────────────────────
 const Podium: React.FC<{ teams: Team[]; myTeamId: string }> = ({ teams, myTeamId }) => {
   const top3 = teams.slice(0, 3);
@@ -71,7 +74,7 @@ const Podium: React.FC<{ teams: Team[]; myTeamId: string }> = ({ teams, myTeamId
   const podiumOrder = [top3[1], top3[0], top3[2]];
 
   return (
-    <div className="flex items-end justify-center gap-2 py-3 px-2">
+    <div className="flex items-end justify-center gap-2.5 pt-4 pb-2 px-2">
       {podiumOrder.map((team) => {
         if (!team) return null;
         const actualRank = team.rank;
@@ -79,25 +82,28 @@ const Podium: React.FC<{ teams: Team[]; myTeamId: string }> = ({ teams, myTeamId
         const isSecond = actualRank === 2;
         const isMe = team.id === myTeamId;
 
-        const heights = isFirst ? 'h-26' : isSecond ? 'h-20' : 'h-16';
+        const heights = isFirst ? 'h-28' : isSecond ? 'h-22' : 'h-20';
         const bgColors = isFirst
-          ? 'bg-gradient-to-t from-amber-500/25 via-amber-500/10 to-amber-500/5 border-amber-400/50 shadow-lg'
+          ? 'bg-gradient-to-t from-amber-100 via-amber-50 to-white border-amber-300 shadow-lg shadow-amber-200/50'
           : isSecond
-          ? 'bg-gradient-to-t from-slate-400/20 to-slate-400/5 border-slate-400/30'
-          : 'bg-gradient-to-t from-amber-700/20 to-amber-700/5 border-amber-700/30';
+          ? 'bg-gradient-to-t from-[#E6F1FC] to-white border-[#005EB8]/30 shadow-sm'
+          : 'bg-gradient-to-t from-[#E3F8EE] to-white border-[#00A859]/30 shadow-sm';
 
         return (
-          <div key={team.id} className="flex-1 flex flex-col items-center max-w-[105px]">
-            <div className={`w-full border rounded-t-2xl flex flex-col items-center justify-between p-2 ${heights} ${bgColors} ${isMe ? 'ring-2 ring-red-500 ring-offset-2 ring-offset-[#0D1117]' : ''}`}>
-              <span className={`font-bebas text-xl font-bold ${
-                isFirst ? 'text-amber-300' : isSecond ? 'text-slate-300' : 'text-amber-600'
+          <div key={team.id} className="flex-1 flex flex-col items-center max-w-[112px]">
+            <div className={`-mb-1.5 z-10 ${isFirst ? 'animate-mascot-bounce' : ''}`}>
+              <MascotCharacter teamId={team.id} size={isFirst ? 60 : 48} />
+            </div>
+            <div className={`w-full border-2 rounded-t-3xl rounded-b-xl flex flex-col items-center justify-between p-2 ${heights} ${bgColors} ${isMe ? 'ring-2 ring-[#005EB8] ring-offset-2 ring-offset-[#EEF6FD]' : ''}`}>
+              <span className={`text-[12px] font-black px-2 py-0.5 rounded-full ${
+                isFirst ? 'bg-amber-400 text-slate-900' : isSecond ? 'bg-[#E6F1FC] text-[#005EB8]' : 'bg-[#E3F8EE] text-[#007A40]'
               }`}>
-                {actualRank}위
+                {isFirst ? '👑 1위' : `${actualRank}위`}
               </span>
               <div className="text-center w-full">
-                <p className="text-[14px] font-bold text-white truncate">{team.name}</p>
-                <div className="font-bebas text-amber-300 text-[14px]">
-                  <AnimatedScoreCounter value={team.score} className="text-amber-300" />pt
+                <p className="text-[13.5px] font-black text-slate-800 truncate">{team.name}</p>
+                <div className="font-bebas text-[#005EB8] text-[16px] leading-tight">
+                  <AnimatedScoreCounter value={team.score} className="text-[#005EB8]" showGainBurst={false} />pt
                 </div>
               </div>
             </div>
@@ -109,7 +115,7 @@ const Podium: React.FC<{ teams: Team[]; myTeamId: string }> = ({ teams, myTeamId
 };
 
 // ─────────────────────────────────────────────────────────────────
-// 탭 1: 조별 순위
+// 탭 1: 조별 순위 (두산 인데버 블루 테마 + 캐릭터 레이스)
 // ─────────────────────────────────────────────────────────────────
 const TeamTab: React.FC<{ teams: Team[]; myTeamId: string; photoVotes: Record<string, any> }> = ({ teams, myTeamId, photoVotes }) => {
   const maxScore = useMemo(() => Math.max(...teams.map(t => t.score), 200), [teams]);
@@ -139,13 +145,15 @@ const TeamTab: React.FC<{ teams: Team[]; myTeamId: string; photoVotes: Record<st
   }, [teams]);
 
   return (
-    <div className="px-4 pb-28 space-y-3 pt-1">
+    <div className="px-3.5 pb-28 space-y-3 pt-2">
+      <CharacterRaceTrack teams={teams} myTeamId={myTeamId} />
       <Podium teams={teams} myTeamId={myTeamId} />
 
       <div className="space-y-2">
         {teams.map((team) => {
           const isMe = team.id === myTeamId;
           const teamConfig = WORKSHOP_TEAMS.find(t => t.id === team.id);
+          const mascot = getTeamMascot(team.id);
           const diff = rankDiffs[team.id];
           const isFullCompleted = (team.missionsCompleted || 0) >= 2;
           const votes = voteCounts[team.id] || 0;
@@ -153,25 +161,25 @@ const TeamTab: React.FC<{ teams: Team[]; myTeamId: string; photoVotes: Record<st
           return (
             <div
               key={team.id}
-              className={`p-3.5 rounded-2xl border transition-all ${
+              className={`p-3.5 rounded-3xl border-2 transition-all shadow-sm ${
                 isMe
-                  ? 'bg-[#1D2538] border-red-500/50 shadow-lg'
+                  ? 'bg-white border-[#005EB8] shadow-md shadow-[#005EB8]/15'
                   : team.rank === 1
-                  ? 'bg-gradient-to-r from-[#1A2235] to-[#252018] border-amber-500/40 shadow-md'
-                  : 'bg-[#1A2235] border-white/8'
+                  ? 'bg-gradient-to-r from-white to-amber-50/70 border-amber-300'
+                  : 'bg-white/95 border-[#005EB8]/12'
               }`}
             >
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2.5">
                   <div className="flex flex-col items-center justify-center w-6">
                     <span className={`font-bebas text-xl leading-none ${
-                      team.rank === 1 ? 'text-amber-400 font-bold' : 'text-slate-400'
+                      team.rank === 1 ? 'text-amber-500 font-bold' : 'text-slate-400'
                     }`}>
                       {team.rank}
                     </span>
                     {diff !== undefined && diff !== 0 && (
-                      <span className={`text-[11px] font-extrabold leading-none mt-0.5 ${
-                        diff > 0 ? 'text-emerald-400' : 'text-rose-400'
+                      <span className={`text-[10.5px] font-extrabold leading-none mt-0.5 ${
+                        diff > 0 ? 'text-[#00A859]' : 'text-rose-500'
                       }`}>
                         {diff > 0 ? `▲${diff}` : `▼${Math.abs(diff)}`}
                       </span>
@@ -179,48 +187,51 @@ const TeamTab: React.FC<{ teams: Team[]; myTeamId: string; photoVotes: Record<st
                   </div>
 
                   <div
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold text-white"
-                    style={{ background: teamConfig?.color || '#E31837' }}
+                    className="w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0"
+                    style={{ backgroundColor: mascot.softBg }}
                   >
-                    {team.shortCode}
+                    <MascotCharacter teamId={team.id} size={42} />
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <strong className="text-[16px] text-white">{team.name}</strong>
+                      <strong className="text-[15.5px] font-black text-slate-900">{team.name}</strong>
+                      <span className="text-[11px] font-bold" style={{ color: mascot.accent }}>
+                        {mascot.name}
+                      </span>
                       {isMe && (
-                        <span className="text-[11.5px] bg-red-600 text-white px-1.5 py-0.5 rounded font-bold">
+                        <span className="text-[10.5px] bg-[#005EB8] text-white px-2 py-0.5 rounded-full font-black">
                           우리 조
                         </span>
                       )}
                       {isFullCompleted && (
-                        <span className="text-[11.5px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1.5 py-0.5 rounded font-bold">
+                        <span className="text-[10.5px] bg-[#E3F8EE] text-[#007A40] px-2 py-0.5 rounded-full font-black">
                           완주
                         </span>
                       )}
                       {votes > 0 && (
-                        <span className="text-[11.5px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.5 rounded font-bold">
+                        <span className="text-[10.5px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-black">
                           사진 {votes}표 (+{votes * PHOTO_VOTE_POINTS_PER_VOTE}pt)
                         </span>
                       )}
                     </div>
-                    <span className="text-[12.5px] text-slate-400">
+                    <span className="text-[11.5px] text-slate-500 font-medium">
                       {teamConfig?.courseName}
                     </span>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <div className="font-bebas text-2xl text-white flex items-baseline justify-end">
-                    <AnimatedScoreCounter value={team.score} className="text-white" />
-                    <span className="text-red-500 text-sm ml-0.5">pt</span>
+                  <div className="font-bebas text-2xl text-slate-900 flex items-baseline justify-end">
+                    <AnimatedScoreCounter value={team.score} className="text-slate-900" showGainBurst={false} />
+                    <span className="text-[#005EB8] text-sm ml-0.5">pt</span>
                   </div>
-                  <span className="text-[12px] text-slate-400 block">
-                    미션 {team.missionsCompleted}/{team.totalMissions || 2} 완료
+                  <span className="text-[11px] text-slate-400 font-bold block">
+                    미션 {team.missionsCompleted}/{team.totalMissions || 2}
                   </span>
                 </div>
               </div>
 
-              <ScoreBar value={team.score} max={maxScore} color={teamConfig?.color || '#E31837'} />
+              <ScoreBar value={team.score} max={maxScore} color={isMe ? '#005EB8' : mascot.accent} />
             </div>
           );
         })}
@@ -361,19 +372,18 @@ const Leaderboard: React.FC = () => {
   }, [dbUrl, lastResetAt, resetLocalProgress]);
 
   return (
-    <div className="max-w-[430px] mx-auto bg-[#0D1117] min-h-screen flex flex-col text-slate-100 font-['Noto_Sans_KR']">
-      {/* 상단 헤더 */}
-      <header className="bg-[#13192A] border-b border-white/8 px-4 pt-3 pb-3 relative flex-shrink-0">
-        <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-red-600 to-orange-500" />
-        <div className="flex items-center justify-between">
+    <div className="max-w-[430px] mx-auto bg-gradient-to-b from-[#E2EFFB] via-[#EEF6FD] to-[#F7FAF8] min-h-screen flex flex-col text-slate-800 font-['Noto_Sans_KR']">
+      {/* 상단 플로팅 헤더 */}
+      <header className="px-3.5 pt-3.5 pb-1 flex-shrink-0">
+        <div className="bg-white/95 backdrop-blur-md border border-[#005EB8]/15 rounded-3xl px-3.5 py-2.5 shadow-[0_8px_24px_rgba(0,94,184,0.08)] flex items-center justify-between">
           <button
             onClick={() => navigate('/')}
-            className="w-9 h-9 rounded-xl bg-[#1A2235] border border-white/8 flex items-center justify-center text-white text-base"
+            className="w-9 h-9 rounded-2xl bg-[#E6F1FC] border border-[#005EB8]/20 flex items-center justify-center text-[#005EB8] font-black text-base active:scale-95"
           >
             ←
           </button>
-          <span className="font-bebas text-xl tracking-widest text-white">
-            TEAM <span className="text-amber-400">RANKING</span>
+          <span className="text-[16px] font-black text-slate-800 tracking-tight">
+            🏆 두산연강원 <span className="text-[#005EB8]">실시간 순위</span>
           </span>
           <LiveBadge label="LIVE" />
         </div>

@@ -1,10 +1,10 @@
 import React from 'react';
 
-// ─── 라이브 배지 ──────────────────────────────────────────────
-export const LiveBadge: React.FC<{ label?: string }> = ({ label = 'LIVE SESSION' }) => (
-  <div className="flex items-center gap-1.5 bg-red-500/10 border border-red-500/30 rounded-full px-3 py-1">
-    <div className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
-    <span className="text-xs font-bold text-red-400 tracking-wide">{label}</span>
+// ─── 라이브 배지 (두산 그린 #00A859) ────────────────────────────
+export const LiveBadge: React.FC<{ label?: string }> = ({ label = 'LIVE' }) => (
+  <div className="flex items-center gap-1.5 bg-[#E3F8EE] border border-[#00A859]/30 rounded-full px-2.5 py-1">
+    <div className="w-1.5 h-1.5 rounded-full bg-[#00A859] animate-pulse" />
+    <span className="text-[11px] font-black text-[#007A40] tracking-wide">{label}</span>
   </div>
 );
 
@@ -38,11 +38,11 @@ export const TeamAvatar: React.FC<{ shortCode: string; color?: string; size?: 's
   );
 };
 
-// ─── 점수 바 ──────────────────────────────────────────────────
+// ─── 점수 바 (두산 인데버 블루 #005EB8) ──────────────────────────
 export const ScoreBar: React.FC<{ value: number; max: number; color?: string }> = ({
-  value, max, color = '#E31837',
+  value, max, color = '#005EB8',
 }) => (
-  <div className="h-1 bg-white/8 rounded-full overflow-hidden">
+  <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
     <div className="h-full rounded-full transition-all duration-700"
          style={{ width: `${Math.min((value / max) * 100, 100)}%`, backgroundColor: color }} />
   </div>
