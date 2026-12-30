@@ -582,13 +582,9 @@ export function calculateFiveDayScores(rawSessionData: any = {}): {
   WORKSHOP_TEAMS.forEach(wt => {
     const tid = wt.id;
 
-    // DAY 1: 그라운드룰/튜토리얼(100) + 동료스토리/스텝토크(100)
+    // DAY 1: 그라운드룰/튜토리얼(100)
     const d1Tutorial = data.tutorials?.[tid]?.completed || data.groundRules?.[tid] ? 100 : 0;
-    const d1Story =
-      isPqSubmittedForTeam(tid, data.peopleQuest || {}) || isStepMissionDoneForTeam(tid, data.stepMissions || {})
-        ? 100
-        : 0;
-    const day1 = d1Tutorial + d1Story;
+    const day1 = d1Tutorial;
 
     // DAY 2: Credo 퀴즈 Round 1 + 연강원 GPS 보물찾기 6스팟
     const r1Rec = data.credoQuizzes?.round1?.[tid];
@@ -599,12 +595,14 @@ export function calculateFiveDayScores(rawSessionData: any = {}): {
     }, 0);
     const day2 = d2Quiz + d2Gps;
 
-    // DAY 3: Credo 퀴즈 Round 2 + 팀 올림픽 종목별 점수 합산
+    // DAY 3: Credo 퀴즈 Round 2 + 최고의 동료 스토리 추천(100)
     const r2Rec = data.credoQuizzes?.round2?.[tid];
     const d3Quiz = Number(r2Rec?.score) || 0;
-    const olyTeam = data.olympicScores?.[tid] || {};
-    const d3Olympic = Object.values(olyTeam).reduce((acc: number, v: any) => acc + (Number(v) || 0), 0);
-    const day3 = d3Quiz + d3Olympic;
+    const d3Story =
+      isPqSubmittedForTeam(tid, data.peopleQuest || {}) || isStepMissionDoneForTeam(tid, data.stepMissions || {})
+        ? 100
+        : 0;
+    const day3 = d3Quiz + d3Story;
 
     // DAY 4: 단체사진 제출(+100) + 포토 투표 득표(+200/표) + Wrap-up 퀴즈
     const d4Photo = isThemeGardenDoneForTeam(tid, data.themeGardenPhotos || {}) ? 100 : 0;

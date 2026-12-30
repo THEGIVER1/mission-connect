@@ -84,9 +84,9 @@ export const DoosanEcoQuestMap: React.FC<Props> = ({
   }, [currentDay]);
 
   const useStepTalk = eventConfig.step2Mode === 'indoor' || eventConfig.enableStepMission;
-  const isDay1Done = (hasGroundRulesDone || hasTutorialDone) && (pqSubmitted || stepMissionDone);
+  const isDay1Done = hasGroundRulesDone || hasTutorialDone;
   const isDay2Done = credoR1Done && gpsFoundCount >= 1;
-  const isDay3Done = credoR2Done && olympicTotal > 0;
+  const isDay3Done = credoR2Done && (pqSubmitted || stepMissionDone);
   const isDay4Done = themeGardenDone && myTeamVotesUsed >= 2;
   const isDay5Done = shortformSubmitted && shortformVotesUsed >= 1;
 
@@ -240,33 +240,14 @@ export const DoosanEcoQuestMap: React.FC<Props> = ({
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-9 h-9 rounded-xl bg-white shadow-sm flex items-center justify-center text-lg">🏕️</span>
                 <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-extrabold text-slate-800 truncate">1. 우리 조 그라운드룰 & 연습 퀴즈</p>
-                  <p className="text-[11px] text-slate-500">팀빌딩 시작 · 조 대표 1명 제출 (+100pt)</p>
+                  <p className="text-[13.5px] font-extrabold text-slate-800 truncate">우리 조 그라운드룰 & 연습 퀴즈</p>
+                  <p className="text-[11px] text-slate-500">1시간 팀빌딩 · 조 대표 1명 제출 (+100pt)</p>
                 </div>
               </div>
               <span className={`text-[11px] font-black px-2.5 py-1 rounded-full shrink-0 ${
                 hasGroundRulesDone || hasTutorialDone ? 'bg-[#00A859] text-white' : 'bg-[#005EB8] text-white'
               }`}>
                 {hasGroundRulesDone || hasTutorialDone ? '✓ 완료' : '시작 →'}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => (useStepTalk ? onOpenStepMissionModal() : navigate('/people-quest'))}
-              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border bg-[#F4F9FE] border-[#005EB8]/20 active:scale-[0.98]"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-white shadow-sm flex items-center justify-center text-lg">💬</span>
-                <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-extrabold text-slate-800 truncate">2. 최고의 스토리 동료 추천</p>
-                  <p className="text-[11px] text-slate-500">나의 정보 4문항 토크 후 추천 (+100pt)</p>
-                </div>
-              </div>
-              <span className={`text-[11px] font-black px-2.5 py-1 rounded-full shrink-0 ${
-                pqSubmitted || stepMissionDone ? 'bg-[#00A859] text-white' : 'bg-[#005EB8] text-white'
-              }`}>
-                {pqSubmitted || stepMissionDone ? '✓ 완료' : '도전 →'}
               </span>
             </button>
           </div>
@@ -313,7 +294,7 @@ export const DoosanEcoQuestMap: React.FC<Props> = ({
           </div>
         )}
 
-        {/* DAY 3: 오전 Credo 퀴즈 ② + 오후 팀 올림픽 */}
+        {/* DAY 3: 오전 Credo 퀴즈 ② + 최고의 동료 스토리 추천 */}
         {selectedDay === 3 && (
           <div className="space-y-2">
             <button
@@ -337,18 +318,20 @@ export const DoosanEcoQuestMap: React.FC<Props> = ({
 
             <button
               type="button"
-              onClick={onOpenOlympicModal}
-              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border bg-amber-50/80 border-amber-300/70 active:scale-[0.98]"
+              onClick={() => (useStepTalk ? onOpenStepMissionModal() : navigate('/people-quest'))}
+              className="w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-2xl border bg-[#F4F9FE] border-[#005EB8]/25 active:scale-[0.98]"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-9 h-9 rounded-xl bg-white shadow-sm flex items-center justify-center text-lg">🏅</span>
+                <span className="w-9 h-9 rounded-xl bg-white shadow-sm flex items-center justify-center text-lg">💬</span>
                 <div className="text-left min-w-0">
-                  <p className="text-[13.5px] font-extrabold text-slate-800 truncate">2. 두산 팀 올림픽 실시간 스코어보드</p>
-                  <p className="text-[11px] text-slate-500">오후 마지막 교육시간 · 종목별 라이브 점수 확인</p>
+                  <p className="text-[13.5px] font-extrabold text-slate-800 truncate">2. 최고의 동료 스토리 추천</p>
+                  <p className="text-[11px] text-slate-500">나의 정보 4문항 토크 후 조 대표 추천 (+100pt)</p>
                 </div>
               </div>
-              <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-500 text-white shrink-0">
-                {olympicTotal > 0 ? `${olympicTotal}pt` : '점수판 →'}
+              <span className={`text-[11px] font-black px-2.5 py-1 rounded-full shrink-0 ${
+                pqSubmitted || stepMissionDone ? 'bg-[#00A859] text-white' : 'bg-[#005EB8] text-white'
+              }`}>
+                {pqSubmitted || stepMissionDone ? '✓ 완료' : '추천 →'}
               </span>
             </button>
           </div>

@@ -1408,14 +1408,6 @@ const Dashboard: React.FC = () => {
         }}
       />
 
-      {/* 🏅 DAY 3 오후: 두산 팀 올림픽 라이브 스코어보드 */}
-      <OlympicScoreModal
-        isOpen={isOlympicModalOpen}
-        onClose={() => setIsOlympicModalOpen(false)}
-        olympicScores={rawSessionData?.olympicScores || {}}
-        myTeamId={teamId}
-      />
-
       {/* 🎬 DAY 5: 두산 Credo 숏폼 어워즈 (썸네일 출품 + 실시간 투표) */}
       <ShortformAwardsModal
         isOpen={isShortformModalOpen}

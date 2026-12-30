@@ -152,62 +152,6 @@ export const FiveDayAdminPanel: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2. DAY 3 팀 올림픽 실시간 종목별 점수 입력 */}
-      <div className="bg-[#141B2B] border border-amber-500/30 rounded-2xl p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-[15px] font-black text-white">🏅 DAY 3 두산 팀 올림픽 실시간 점수 입력</h3>
-            <p className="text-[12px] text-slate-400">종목 종료마다 조별 점수를 입력하고 저장하면 참가자 앱 & 3D 캐릭터 레이스에 즉시 반영됩니다.</p>
-          </div>
-          <button
-            type="button"
-            disabled={savingOlympic}
-            onClick={handleSaveOlympic}
-            className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[12.5px] shadow"
-          >
-            {savingOlympic ? '저장 중...' : '💾 올림픽 점수 실시간 반영'}
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-[12px] text-left border-collapse">
-            <thead>
-              <tr className="border-b border-white/10 text-slate-400">
-                <th className="py-2 pr-2">조</th>
-                {DEFAULT_OLYMPIC_EVENTS.map(ev => (
-                  <th key={ev.id} className="py-2 px-1.5 text-center">{ev.emoji} {ev.name.split('·')[1]?.trim()}</th>
-                ))}
-                <th className="py-2 pl-2 text-right text-amber-300">합계</th>
-              </tr>
-            </thead>
-            <tbody>
-              {WORKSHOP_TEAMS.map(t => {
-                const row = localOlympic[t.id] || {};
-                const sum = DEFAULT_OLYMPIC_EVENTS.reduce((s, ev) => s + (Number(row[ev.id]) || 0), 0);
-                return (
-                  <tr key={t.id} className="border-b border-white/5">
-                    <td className="py-2 pr-2 font-black text-white whitespace-nowrap">{t.name}</td>
-                    {DEFAULT_OLYMPIC_EVENTS.map(ev => (
-                      <td key={ev.id} className="py-1.5 px-1.5">
-                        <input
-                          type="number"
-                          min={0}
-                          step={10}
-                          value={row[ev.id] ?? 0}
-                          onChange={e => handleOlympicChange(t.id, ev.id, e.target.value)}
-                          className="w-16 mx-auto block text-center bg-black/50 border border-white/15 rounded-lg py-1 text-white font-bold"
-                        />
-                      </td>
-                    ))}
-                    <td className="py-2 pl-2 text-right font-black text-amber-300">{sum}pt</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
       {/* 🏆 전체화면 시상식 오버레이 */}
       {awardModal && (
         <div className="fixed inset-0 z-[100] bg-gradient-to-br from-[#002855] via-[#005EB8] to-[#007A40] flex flex-col items-center justify-center p-6 text-white">

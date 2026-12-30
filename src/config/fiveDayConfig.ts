@@ -95,7 +95,7 @@ export const FIVE_DAY_META: DayMeta[] = [
     day: 1,
     label: 'DAY 1',
     shortTitle: '팀빌딩 & 결성',
-    subtitle: '1시간 팀빌딩 · 그라운드룰 & 동료 스토리 추천',
+    subtitle: '1시간 팀빌딩 · 우리 조 결성 & 그라운드룰 서약',
     awardTitle: 'DAY 1 베스트 팀워크상',
     emoji: '🏕️',
     pinPos: { left: '31%', top: '67%' },
@@ -112,10 +112,10 @@ export const FIVE_DAY_META: DayMeta[] = [
   {
     day: 3,
     label: 'DAY 3',
-    shortTitle: 'Credo 퀴즈 ② · 팀 올림픽',
-    subtitle: '오전 Credo 퀴즈 2라운드 + 오후 조별 미니 올림픽',
-    awardTitle: 'DAY 3 올림픽 챔피언상',
-    emoji: '🏅',
+    shortTitle: 'Credo 퀴즈 ② · 동료 추천',
+    subtitle: '오전 Credo 퀴즈 2라운드 + 최고의 동료 스토리 추천',
+    awardTitle: 'DAY 3 크레도 & 베스트 스토리상',
+    emoji: '💬',
     pinPos: { left: '77%', top: '44%' },
   },
   {
