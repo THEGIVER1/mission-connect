@@ -544,15 +544,42 @@ export function calculateLeaderboardData(
 // ─────────────────────────────────────────────────────────────────
 import { YEONKANG_GPS_TREASURES, SHORTFORM_VOTE_POINTS, type ProgramDay } from '../config/fiveDayConfig';
 
+export interface DailyAdjustmentEntry {
+  id: string;
+  delta: number;
+  reason: string;
+  createdAt: string;
+}
+
 export interface TeamFiveDayBreakdown {
   teamId: string;
-  day1: number; // 팀빌딩: 그라운드룰/튜토리얼 + 스텝&토크/동료스토리추천
-  day2: number; // Credo 퀴즈 R1 + 연강원 GPS 보물찾기 6스팟
-  day3: number; // Credo 퀴즈 R2 + 팀 올림픽 종목 합계
-  day4: number; // 단체사진 제출 + 포토 콘테스트 득표 + Wrap-up 퀴즈
-  day5: number; // Credo 숏폼 출품(+100pt) + 숏폼 투표 득표(+200pt/표)
+  day1: number; // 팀빌딩: 그라운드룰/튜토리얼 + 운영진 보너스/감점
+  day2: number; // Credo 퀴즈 R1 + 연강원 GPS 보물찾기 6스팟 + 운영진 보너스/감점
+  day3: number; // Credo 퀴즈 R2 + 최고의 동료 스토리 추천 + 운영진 보너스/감점
+  day4: number; // 단체사진 제출 + 포토 콘테스트 득표 + Wrap-up 퀴즈 + 운영진 보너스/감점
+  day5: number; // Credo 숏폼 출품(+100pt) + 숏폼 투표 득표(+200pt/표) + 운영진 보너스/감점
+  adjByDay: Record<ProgramDay, number>;
+  adjTotal: number;
   learning: number; // 과목별 학습 토의 보너스
   total: number;
+}
+
+export function getDailyAdjustmentsList(
+  dailyAdjustments: any,
+  day: ProgramDay,
+  teamId: string
+): DailyAdjustmentEntry[] {
+  const raw = dailyAdjustments?.[`day${day}`]?.[teamId];
+  if (!raw || typeof raw !== 'object') return [];
+  const entries = Array.isArray(raw) ? raw : Object.values(raw);
+  return entries
+    .filter((e: any) => e && typeof e === 'object' && typeof e.delta === 'number')
+    .map((e: any, idx: number) => ({
+      id: String(e.id || idx),
+      delta: Number(e.delta) || 0,
+      reason: String(e.reason || ''),
+      createdAt: String(e.createdAt || ''),
+    }));
 }
 
 export function calculateFiveDayScores(rawSessionData: any = {}): {
@@ -582,38 +609,46 @@ export function calculateFiveDayScores(rawSessionData: any = {}): {
   WORKSHOP_TEAMS.forEach(wt => {
     const tid = wt.id;
 
-    // DAY 1: 그라운드룰/튜토리얼(100)
-    const d1Tutorial = data.tutorials?.[tid]?.completed || data.groundRules?.[tid] ? 100 : 0;
-    const day1 = d1Tutorial;
+    // 일차별 운영진 특별 보너스 / 감점 합산
+    const adjByDay: Record<ProgramDay, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    ([1, 2, 3, 4, 5] as ProgramDay[]).forEach(d => {
+      const list = getDailyAdjustmentsList(data.dailyAdjustments, d, tid);
+      adjByDay[d] = list.reduce((sum, item) => sum + item.delta, 0);
+    });
+    const adjTotal = adjByDay[1] + adjByDay[2] + adjByDay[3] + adjByDay[4] + adjByDay[5];
 
-    // DAY 2: Credo 퀴즈 Round 1 + 연강원 GPS 보물찾기 6스팟
+    // DAY 1: 그라운드룰/튜토리얼(100) + 운영진 보너스/감점
+    const d1Tutorial = data.tutorials?.[tid]?.completed || data.groundRules?.[tid] ? 100 : 0;
+    const day1 = Math.max(0, d1Tutorial + adjByDay[1]);
+
+    // DAY 2: Credo 퀴즈 Round 1 + 연강원 GPS 보물찾기 6스팟 + 운영진 보너스/감점
     const r1Rec = data.credoQuizzes?.round1?.[tid];
     const d2Quiz = Number(r1Rec?.score) || 0;
     const gpsTeam = data.gpsTreasures?.[tid] || {};
     const d2Gps = YEONKANG_GPS_TREASURES.reduce((acc, spot) => {
       return acc + (gpsTeam[spot.id]?.found ? spot.points : 0);
     }, 0);
-    const day2 = d2Quiz + d2Gps;
+    const day2 = Math.max(0, d2Quiz + d2Gps + adjByDay[2]);
 
-    // DAY 3: Credo 퀴즈 Round 2 + 최고의 동료 스토리 추천(100)
+    // DAY 3: Credo 퀴즈 Round 2 + 최고의 동료 스토리 추천(100) + 운영진 보너스/감점
     const r2Rec = data.credoQuizzes?.round2?.[tid];
     const d3Quiz = Number(r2Rec?.score) || 0;
     const d3Story =
       isPqSubmittedForTeam(tid, data.peopleQuest || {}) || isStepMissionDoneForTeam(tid, data.stepMissions || {})
         ? 100
         : 0;
-    const day3 = d3Quiz + d3Story;
+    const day3 = Math.max(0, d3Quiz + d3Story + adjByDay[3]);
 
-    // DAY 4: 단체사진 제출(+100) + 포토 투표 득표(+200/표) + Wrap-up 퀴즈
+    // DAY 4: 단체사진 제출(+100) + 포토 투표 득표(+200/표) + Wrap-up 퀴즈 + 운영진 보너스/감점
     const d4Photo = isThemeGardenDoneForTeam(tid, data.themeGardenPhotos || {}) ? 100 : 0;
     const d4Votes = (photoVoteCounts[tid] || 0) * PHOTO_VOTE_POINTS_PER_VOTE;
     const d4Wrapup = getWrapupQuizScoreForTeam(tid, data.wrapupQuizzes || {}).points;
-    const day4 = d4Photo + d4Votes + d4Wrapup;
+    const day4 = Math.max(0, d4Photo + d4Votes + d4Wrapup + adjByDay[4]);
 
-    // DAY 5: 숏폼 썸네일 출품(+100) + 숏폼 투표 득표(+200/표)
+    // DAY 5: 숏폼 썸네일 출품(+100) + 숏폼 투표 득표(+200/표) + 운영진 보너스/감점
     const d5Submit = data.shortforms?.[tid]?.title ? 100 : 0;
     const d5Votes = (shortformVoteCounts[tid] || 0) * SHORTFORM_VOTE_POINTS;
-    const day5 = d5Submit + d5Votes;
+    const day5 = Math.max(0, d5Submit + d5Votes + adjByDay[5]);
 
     // 학습 토의 보너스
     const learning = getLearningScoreForTeam(tid, data.learning || {}).points;
@@ -625,6 +660,8 @@ export function calculateFiveDayScores(rawSessionData: any = {}): {
       day3,
       day4,
       day5,
+      adjByDay,
+      adjTotal,
       learning,
       total: day1 + day2 + day3 + day4 + day5 + learning,
     };

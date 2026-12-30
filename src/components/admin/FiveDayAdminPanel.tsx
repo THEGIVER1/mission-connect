@@ -1,85 +1,100 @@
 import React, { useState } from 'react';
-import { ref, update } from 'firebase/database';
+import { ref, remove, set } from 'firebase/database';
 import { rtdb, FIREBASE_DB_URL } from '../../lib/firebase';
 import { WORKSHOP_TEAMS } from '../../config/workshopConfig';
-import {
-  DEFAULT_OLYMPIC_EVENTS,
-  FIVE_DAY_META,
-  type ProgramDay,
-} from '../../config/fiveDayConfig';
-import { calculateFiveDayScores } from '../../utils/scoreCalculator';
+import { FIVE_DAY_META, type ProgramDay } from '../../config/fiveDayConfig';
+import { calculateFiveDayScores, getDailyAdjustmentsList } from '../../utils/scoreCalculator';
 import { MascotCharacter } from '../shared/MascotCharacter';
 import { fireConfetti } from '../../lib/confetti';
 import type { Team } from '../../types';
 
 interface Props {
   currentDay: ProgramDay;
-  olympicScores: Record<string, Record<string, number>>;
+  olympicScores?: Record<string, Record<string, number>>;
   rawSessionData: any;
   baseTeams: Team[];
   onChangeDay: (day: ProgramDay) => Promise<void>;
   onRefresh: () => void;
 }
 
+const QUICK_DELTAS = [
+  { val: 50, label: '+50pt', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' },
+  { val: 100, label: '+100pt', cls: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/50' },
+  { val: 200, label: '+200pt', cls: 'bg-sky-500/25 text-sky-200 border-sky-400/50' },
+  { val: -50, label: '-50pt', cls: 'bg-rose-500/20 text-rose-300 border-rose-400/40' },
+  { val: -100, label: '-100pt', cls: 'bg-rose-500/30 text-rose-200 border-rose-400/50' },
+];
+
 /**
- * 🗓️ 5일 과정 운영 & 매일 시상식 관제 패널 (관리자 /admin 전용)
- * - DAY 1~5 현재 진행 일차 원클릭 전환
- * - DAY 3 팀 올림픽 종목별 점수 실시간 입력
- * - 🏆 매일 시상식 (DAY 1~5 일일 우승 / 5일 종합 우승) 대형 스크린 모드
+ * 🗓️ 5일 과정 운영 · 일별 점수 분포 대시보드 · 운영진 보너스/감점 · 매일 시상식 관제 패널 (/admin)
  */
 export const FiveDayAdminPanel: React.FC<Props> = ({
   currentDay,
-  olympicScores,
   rawSessionData,
   baseTeams,
   onChangeDay,
   onRefresh,
 }) => {
   const [savingDay, setSavingDay] = useState(false);
-  const [localOlympic, setLocalOlympic] = useState<Record<string, Record<string, number>>>(olympicScores || {});
-  const [savingOlympic, setSavingOlympic] = useState(false);
+  const [adjDay, setAdjDay] = useState<ProgramDay>(currentDay);
+  const [adjTeamId, setAdjTeamId] = useState<string>(WORKSHOP_TEAMS[0]?.id || 'team1');
+  const [adjDelta, setAdjDelta] = useState<number>(100);
+  const [adjReason, setAdjReason] = useState<string>('');
+  const [isSavingAdj, setIsSavingAdj] = useState(false);
+
   const [awardModal, setAwardModal] = useState<{ mode: 'daily' | 'total'; day: ProgramDay } | null>(null);
   const [revealStep, setRevealStep] = useState<number>(0);
 
-  const { getTeamsForView } = calculateFiveDayScores(rawSessionData);
+  const { byTeam, getTeamsForView } = calculateFiveDayScores(rawSessionData);
 
   const handleSelectDay = async (day: ProgramDay) => {
     setSavingDay(true);
     try {
       await onChangeDay(day);
+      setAdjDay(day);
       onRefresh();
     } finally {
       setSavingDay(false);
     }
   };
 
-  const handleOlympicChange = (teamId: string, eventId: string, val: string) => {
-    const num = Math.max(0, Number(val) || 0);
-    setLocalOlympic(prev => ({
-      ...prev,
-      [teamId]: {
-        ...(prev[teamId] || {}),
-        [eventId]: num,
-      },
-    }));
-  };
-
-  const handleSaveOlympic = async () => {
-    setSavingOlympic(true);
+  const handleApplyAdjustment = async () => {
+    if (!adjDelta || Number.isNaN(adjDelta)) {
+      alert('보너스(+) 또는 감점(-) 점수를 입력해 주세요.');
+      return;
+    }
+    setIsSavingAdj(true);
     try {
-      await fetch(`${FIREBASE_DB_URL}/sessions/trekking2026/olympicScores.json`, {
+      const entryId = `adj_${Date.now()}`;
+      const payload = {
+        id: entryId,
+        delta: Number(adjDelta),
+        reason: adjReason.trim() || (adjDelta > 0 ? '운영진 특별 보너스' : '운영진 감점'),
+        createdAt: new Date().toISOString(),
+      };
+      const path = `sessions/trekking2026/dailyAdjustments/day${adjDay}/${adjTeamId}/${entryId}`;
+      await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(localOlympic),
+        body: JSON.stringify(payload),
       });
       try {
-        await update(ref(rtdb, 'sessions/trekking2026/olympicScores'), localOlympic);
+        await set(ref(rtdb, path), payload);
       } catch {}
+      setAdjReason('');
       onRefresh();
-      alert('🏅 DAY 3 팀 올림픽 점수가 실시간 반영되었습니다!');
     } finally {
-      setSavingOlympic(false);
+      setIsSavingAdj(false);
     }
+  };
+
+  const handleDeleteAdjustment = async (day: ProgramDay, teamId: string, entryId: string) => {
+    const path = `sessions/trekking2026/dailyAdjustments/day${day}/${teamId}/${entryId}`;
+    await fetch(`${FIREBASE_DB_URL}/${path}.json`, { method: 'DELETE' });
+    try {
+      await remove(ref(rtdb, path));
+    } catch {}
+    onRefresh();
   };
 
   const openAwardCeremony = (mode: 'daily' | 'total', day: ProgramDay) => {
@@ -94,9 +109,18 @@ export const FiveDayAdminPanel: React.FC<Props> = ({
       : `🏆 ${FIVE_DAY_META.find(m => m.day === awardModal.day)?.awardTitle || `DAY ${awardModal.day} 우승`}`
     : '';
 
+  // 현재 선택된 일차의 전체 보너스/감점 히스토리
+  const dayAdjustments = WORKSHOP_TEAMS.flatMap(t =>
+    getDailyAdjustmentsList(rawSessionData?.dailyAdjustments, adjDay, t.id).map(entry => ({
+      ...entry,
+      teamId: t.id,
+      teamName: t.name,
+    }))
+  ).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
   return (
     <div className="space-y-4">
-      {/* 1. 현재 진행 일차 (DAY 1 ~ DAY 5) 원클릭 전환 */}
+      {/* 1. 현재 진행 일차 (DAY 1 ~ DAY 5) 원클릭 전환 + 매일 시상식 */}
       <div className="bg-[#141B2B] border border-sky-500/30 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>
@@ -130,7 +154,6 @@ export const FiveDayAdminPanel: React.FC<Props> = ({
           })}
         </div>
 
-        {/* 🏆 매일 시상식 대형 스크린 모드 버튼 */}
         <div className="pt-2 border-t border-white/10 flex flex-wrap gap-2">
           {FIVE_DAY_META.map(m => (
             <button
@@ -149,6 +172,197 @@ export const FiveDayAdminPanel: React.FC<Props> = ({
           >
             👑 5일 종합 그랜드 챔피언 시상식
           </button>
+        </div>
+      </div>
+
+      {/* 2. 📊 5일 일차별 점수 분포 대시보드 (조별 전체 현황 한눈에) */}
+      <div className="bg-[#141B2B] border border-emerald-500/30 rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 className="text-[15px] font-black text-white">📊 5일 일차별 점수 분포 대시보드</h3>
+          <p className="text-[12px] text-slate-400">
+            각 일차 미션 점수 + 운영진 특별 보너스/감점이 실시간 자동 합산됩니다.
+          </p>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-[12px] text-center border-collapse">
+            <thead>
+              <tr className="border-b border-white/10 text-slate-400">
+                <th className="py-2 text-left pl-2">조</th>
+                <th className="py-2">DAY 1<br /><span className="text-[10px] font-normal">팀빌딩</span></th>
+                <th className="py-2">DAY 2<br /><span className="text-[10px] font-normal">퀴즈①·GPS</span></th>
+                <th className="py-2">DAY 3<br /><span className="text-[10px] font-normal">퀴즈②·추천</span></th>
+                <th className="py-2">DAY 4<br /><span className="text-[10px] font-normal">사진·투표</span></th>
+                <th className="py-2">DAY 5<br /><span className="text-[10px] font-normal">숏폼어워즈</span></th>
+                <th className="py-2 text-emerald-300">보너스/감점</th>
+                <th className="py-2 text-sky-300">학습</th>
+                <th className="py-2 text-amber-300 font-black">5일 종합</th>
+              </tr>
+            </thead>
+            <tbody>
+              {WORKSHOP_TEAMS.map(t => {
+                const b = byTeam[t.id];
+                if (!b) return null;
+                return (
+                  <tr key={t.id} className="border-b border-white/5 hover:bg-white/5">
+                    <td className="py-2.5 text-left pl-2 font-black text-white">{t.name}</td>
+                    {([1, 2, 3, 4, 5] as ProgramDay[]).map(d => {
+                      const val = b[`day${d}` as 'day1' | 'day2' | 'day3' | 'day4' | 'day5'];
+                      const adj = b.adjByDay[d];
+                      return (
+                        <td key={d} className={`py-2 ${d === currentDay ? 'bg-[#005EB8]/20 font-black text-white' : 'text-slate-200'}`}>
+                          <div>{val.toLocaleString()}</div>
+                          {adj !== 0 && (
+                            <div className={`text-[10px] font-bold ${adj > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                              ({adj > 0 ? `+${adj}` : adj})
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className={`py-2 font-bold ${b.adjTotal > 0 ? 'text-emerald-400' : b.adjTotal < 0 ? 'text-rose-400' : 'text-slate-500'}`}>
+                      {b.adjTotal > 0 ? `+${b.adjTotal}` : b.adjTotal}
+                    </td>
+                    <td className="py-2 text-sky-300 font-bold">{b.learning}</td>
+                    <td className="py-2 text-amber-300 font-black text-[13.5px]">{b.total.toLocaleString()}pt</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 3. ⚡ 매일 운영진 특별 보너스 / 감점 관리 */}
+      <div className="bg-[#141B2B] border border-amber-500/35 rounded-2xl p-4 space-y-3">
+        <div>
+          <h3 className="text-[15px] font-black text-white">⚡ 매일 운영진 특별 보너스 / 감점 적용</h3>
+          <p className="text-[12px] text-slate-400">
+            팀빌딩 우승, 오후 올림픽, 열정 응원 보너스 또는 지각 감점을 일차별로 즉시 부여할 수 있습니다.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+          {/* 대상 일차 */}
+          <div>
+            <label className="text-[11px] font-bold text-slate-400 block mb-1">대상 일차</label>
+            <div className="grid grid-cols-5 gap-1">
+              {([1, 2, 3, 4, 5] as ProgramDay[]).map(d => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setAdjDay(d)}
+                  className={`py-1.5 rounded-lg text-[11px] font-black border ${
+                    adjDay === d ? 'bg-[#005EB8] text-white border-sky-300' : 'bg-black/30 text-slate-400 border-white/10'
+                  }`}
+                >
+                  D{d}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 대상 조 */}
+          <div>
+            <label className="text-[11px] font-bold text-slate-400 block mb-1">대상 조 선택</label>
+            <div className="grid grid-cols-6 gap-1">
+              {WORKSHOP_TEAMS.map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setAdjTeamId(t.id)}
+                  className={`py-1.5 rounded-lg text-[11px] font-black border ${
+                    adjTeamId === t.id ? 'bg-amber-400 text-slate-950 border-amber-300' : 'bg-black/30 text-slate-300 border-white/10'
+                  }`}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 점수 입력 */}
+          <div>
+            <label className="text-[11px] font-bold text-slate-400 block mb-1">점수 (+/- 직접 입력 가능)</label>
+            <input
+              type="number"
+              step={10}
+              value={adjDelta}
+              onChange={e => setAdjDelta(Number(e.target.value))}
+              className="w-full bg-black/50 border border-white/15 rounded-lg px-3 py-1.5 text-white font-black text-[13.5px]"
+            />
+          </div>
+        </div>
+
+        {/* 퀵 버튼 + 사유 + 적용 버튼 */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {QUICK_DELTAS.map(q => (
+            <button
+              key={q.val}
+              type="button"
+              onClick={() => setAdjDelta(q.val)}
+              className={`px-2.5 py-1 rounded-lg text-[11.5px] font-black border ${q.cls}`}
+            >
+              {q.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="text"
+            maxLength={60}
+            value={adjReason}
+            onChange={e => setAdjReason(e.target.value)}
+            placeholder="사유 입력 (예: 1일차 팀빌딩 우승 / 3일차 올림픽 1위 / 지각 감점)"
+            className="flex-1 bg-black/50 border border-white/15 rounded-xl px-3 py-2 text-[13px] text-white placeholder-slate-500"
+          />
+          <button
+            type="button"
+            disabled={isSavingAdj}
+            onClick={handleApplyAdjustment}
+            className={`px-4 py-2 rounded-xl font-black text-[13px] whitespace-nowrap shadow ${
+              adjDelta >= 0
+                ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                : 'bg-rose-500 hover:bg-rose-400 text-white'
+            }`}
+          >
+            {isSavingAdj ? '반영 중...' : `DAY ${adjDay} ${adjDelta >= 0 ? `+${adjDelta}pt 보너스` : `${adjDelta}pt 감점`} 적용`}
+          </button>
+        </div>
+
+        {/* 해당 일차 적용 내역 로그 */}
+        <div className="pt-2 border-t border-white/10 space-y-1.5">
+          <p className="text-[11.5px] font-bold text-slate-400">
+            📋 DAY {adjDay} 운영진 보너스/감점 내역 ({dayAdjustments.length}건)
+          </p>
+          {dayAdjustments.length === 0 ? (
+            <p className="text-[12px] text-slate-500 py-1">아직 DAY {adjDay}에 부여된 특별 보너스/감점이 없습니다.</p>
+          ) : (
+            <div className="space-y-1 max-h-40 overflow-y-auto">
+              {dayAdjustments.map(item => (
+                <div
+                  key={`${item.teamId}_${item.id}`}
+                  className="flex items-center justify-between bg-black/30 border border-white/8 rounded-xl px-3 py-1.5 text-[12px]"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-black text-white">{item.teamName}</span>
+                    <span className={`font-black ${item.delta >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                      {item.delta >= 0 ? `+${item.delta}pt` : `${item.delta}pt`}
+                    </span>
+                    <span className="text-slate-300 truncate">· {item.reason}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteAdjustment(adjDay, item.teamId, item.id)}
+                    className="text-[11px] text-slate-400 hover:text-rose-400 font-bold ml-2 shrink-0"
+                  >
+                    취소 ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

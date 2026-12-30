@@ -120,7 +120,12 @@ const Podium: React.FC<{ teams: Team[]; myTeamId: string }> = ({ teams, myTeamId
 // ─────────────────────────────────────────────────────────────────
 // 탭 1: 조별 순위 (두산 인데버 블루 테마 + 캐릭터 레이스)
 // ─────────────────────────────────────────────────────────────────
-const TeamTab: React.FC<{ teams: Team[]; myTeamId: string; photoVotes: Record<string, any> }> = ({ teams, myTeamId, photoVotes }) => {
+const TeamTab: React.FC<{
+  teams: Team[];
+  myTeamId: string;
+  photoVotes: Record<string, any>;
+  adjByTeam?: Record<string, number>;
+}> = ({ teams, myTeamId, photoVotes, adjByTeam = {} }) => {
   const maxScore = useMemo(() => Math.max(...teams.map(t => t.score), 200), [teams]);
 
   const voteCounts = useMemo(() => {
@@ -214,6 +219,19 @@ const TeamTab: React.FC<{ teams: Team[]; myTeamId: string; photoVotes: Record<st
                       {votes > 0 && (
                         <span className="text-[10.5px] bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full font-black">
                           사진 {votes}표 (+{votes * PHOTO_VOTE_POINTS_PER_VOTE}pt)
+                        </span>
+                      )}
+                      {(adjByTeam[team.id] || 0) !== 0 && (
+                        <span
+                          className={`text-[10.5px] px-2 py-0.5 rounded-full font-black ${
+                            (adjByTeam[team.id] || 0) > 0
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-rose-100 text-rose-700'
+                          }`}
+                        >
+                          {(adjByTeam[team.id] || 0) > 0
+                            ? `✨ 보너스 +${adjByTeam[team.id]}pt`
+                            : `⚠️ 감점 ${adjByTeam[team.id]}pt`}
                         </span>
                       )}
                     </div>
@@ -452,11 +470,22 @@ const Leaderboard: React.FC = () => {
 
       {/* 조별 순위 본문 콘텐츠 */}
       <div className="flex-1 overflow-y-auto">
-        <TeamTab
-          teams={calculateFiveDayScores(rawSession).getTeamsForView(rankViewMode, selectedRankDay, computedTeams)}
-          myTeamId={myTeamId}
-          photoVotes={photoVotesData}
-        />
+        {(() => {
+          const calc = calculateFiveDayScores(rawSession);
+          const adjMap: Record<string, number> = {};
+          WORKSHOP_TEAMS.forEach(t => {
+            const b = calc.byTeam[t.id];
+            adjMap[t.id] = b ? (rankViewMode === 'daily' ? b.adjByDay[selectedRankDay] : b.adjTotal) : 0;
+          });
+          return (
+            <TeamTab
+              teams={calc.getTeamsForView(rankViewMode, selectedRankDay, computedTeams)}
+              myTeamId={myTeamId}
+              photoVotes={photoVotesData}
+              adjByTeam={adjMap}
+            />
+          );
+        })()}
       </div>
 
       <BottomNav active="/leaderboard" />
